@@ -2879,7 +2879,7 @@ const schedulesRouter = t.router({
         // 고정 슬롯은 시작일이 이 주 끝 이전이면 계속 유효하다.
         and(eq(schedules.isRecurring, 0), gte(schedules.scheduledDate, input.weekStart), lte(schedules.scheduledDate, input.weekEnd)),
         and(eq(schedules.isRecurring, 1), lte(schedules.scheduledDate, input.weekEnd),
-          sql`(${schedules.repeatUntil} IS NULL OR ${schedules.repeatUntil} >= ${input.weekStart})`),
+          sql`(${schedules.repeatUntil} IS NULL OR ${schedules.repeatUntil} >= ${input.weekStart}::text)`),
       )!;
 
       return db
