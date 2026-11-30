@@ -2992,7 +2992,7 @@ const schedulesRouter = t.router({
             const dup = await pool.query(
               `SELECT id, "scheduledDate" FROM schedules WHERE "isRecurring" = 1 AND id <> $1 AND "trainerId" = $2 AND "memberId" = $3
                  AND "scheduledTime" = $4 AND EXTRACT(ISODOW FROM "scheduledDate"::date) = EXTRACT(ISODOW FROM $5::date)
-                 AND ("repeatUntil" IS NULL OR "repeatUntil" >= $5) LIMIT 1`,
+                 AND ("repeatUntil" IS NULL OR "repeatUntil" >= $5::text) LIMIT 1`,
               [scheduleId, cur.trainerId, mid, time, cur.scheduledDate]);
             if (dup.rows[0])
               throw new TRPCError({ code: "BAD_REQUEST", message: `이미 같은 요일·시간의 고정 수업이 있습니다 (${dup.rows[0].scheduledDate}부터).` });
@@ -6416,7 +6416,7 @@ const dashboardRouter = t.router({
         memberId: schedules.memberId, memberName: sql<string | null>`COALESCE(${members.name}, ${schedules.memberName})` })
       .from(schedules).leftJoin(members, eq(schedules.memberId, members.id))
       .where(and(eq(schedules.trainerId, trainerId), eq(schedules.isRecurring, 1), lte(schedules.scheduledDate, today), isClass,
-        sql`(${schedules.repeatUntil} IS NULL OR ${schedules.repeatUntil} >= ${today})`));
+        sql`(${schedules.repeatUntil} IS NULL OR ${schedules.repeatUntil} >= ${today}::text)`));
 
     const recurringToday = recurringAll
       .filter(r => (new Date(r.scheduledDate + "T00:00:00").getDay() + 6) % 7 === todayDow)
@@ -6455,7 +6455,7 @@ const dashboardRouter = t.router({
     const recurringAll = await db.select(cols).from(schedules)
       .leftJoin(members, eq(schedules.memberId, members.id))
       .where(and(eq(schedules.trainerId, trainerId), eq(schedules.isRecurring, 1), lte(schedules.scheduledDate, today), isClass,
-        sql`(${schedules.repeatUntil} IS NULL OR ${schedules.repeatUntil} >= ${today})`));
+        sql`(${schedules.repeatUntil} IS NULL OR ${schedules.repeatUntil} >= ${today}::text)`));
 
     const recurringToday = recurringAll
       .filter(r => (new Date(r.scheduledDate + "T00:00:00").getDay() + 6) % 7 === todayDow)
