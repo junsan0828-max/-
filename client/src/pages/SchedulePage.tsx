@@ -1270,14 +1270,37 @@ function SlotEditor({ cell, date, hour, viewingAll, trainerId, trainerOptions = 
 
         <div className="space-y-1.5">
           <label className="text-xs text-muted-foreground">시간</label>
-          <input
+          <select
             id="slot-time-input"
-            type="time"
-            step={600}
             value={time}
             onChange={e => setTime(e.target.value)}
             className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm"
-          />
+          >
+            {(() => {
+              const opts: { v: string; label: string }[] = [];
+              for (let h = 6; h <= 23; h++) {
+                for (const m of [0, 30]) {
+                  const hh = String(h).padStart(2, "0");
+                  const mm = String(m).padStart(2, "0");
+                  const v = `${hh}:${mm}`;
+                  const period = h < 12 ? "오전" : "오후";
+                  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+                  const label = `${period} ${h12}:${mm}`;
+                  opts.push({ v, label });
+                }
+              }
+              // 현재 값이 목록에 없으면 추가
+              if (time && !opts.some(o => o.v === time)) {
+                const [hStr, mStr] = time.split(":");
+                const h = parseInt(hStr, 10);
+                const period = h < 12 ? "오전" : "오후";
+                const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+                opts.push({ v: time, label: `${period} ${h12}:${mStr}` });
+                opts.sort((a, b) => a.v.localeCompare(b.v));
+              }
+              return opts.map(o => <option key={o.v} value={o.v}>{o.label}</option>);
+            })()}
+          </select>
         </div>
 
         <div className="space-y-1.5 relative">
