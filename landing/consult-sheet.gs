@@ -37,6 +37,7 @@ function doPost(e) {
       return clean(d[c[1]]);
     });
     sh.appendRow(row);
+    try { toNotion(d); } catch (notionErr) { /* 노션이 안 돼도 시트에는 저장됨 */ }
     if (NOTIFY_BY_EMAIL) {
       try {
         MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
@@ -52,6 +53,44 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ── 노션 '1% 컨설팅 신청자' 데이터베이스에도 한 줄 추가 ──
+// 키는 코드에 적지 않고 [프로젝트 설정 > 스크립트 속성]에 NOTION_TOKEN 으로 넣습니다.
+var NOTION_DB = "429ab7bde06f8083ae5edbe18b60c32c";
+
+function toNotion(d) {
+  var token = PropertiesService.getScriptProperties().getProperty("NOTION_TOKEN");
+  if (!token) return;
+  var worry = String(d.worry || "");
+  var kind = worry.indexOf("[팀 컨설팅]") === 0 ? "팀 컨설팅" : worry.indexOf("[대면 컨설팅 대기]") === 0 ? "대면 대기" : "1:1 컨설팅";
+  var txt = function (v) { return { rich_text: [{ text: { content: String(v == null ? "" : v).slice(0, 200) } }] }; };
+  var props = {
+    "이름": { title: [{ text: { content: String(d.name || "").slice(0, 50) } }] },
+    "진행 상태": { status: { name: d.status === "대기" ? "대기" : "신규" } },
+    "구분": { select: { name: kind } },
+    "연락처": { phone_number: String(d.phone || "") },
+    "경력": txt(d.career), "관리회원 수": txt(d.members), "고민": txt(worry),
+    "매출(3개월 전)": txt(d.rev1), "매출(2개월 전)": txt(d.rev2), "매출(지난달)": txt(d.rev3),
+    "3개월 PT 종료 대상": txt(d.ended), "그중 재등록": txt(d.renewed),
+    "소식 수신 동의": { checkbox: d.marketing === "동의" }
+  };
+  return UrlFetchApp.fetch("https://api.notion.com/v1/pages", {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + token, "Notion-Version": "2022-06-28" },
+    payload: JSON.stringify({ parent: { database_id: NOTION_DB }, properties: props }),
+    muteHttpExceptions: true
+  });
+}
+
+// Apps Script 편집기에서 이 함수를 한 번 실행하면 노션에 '연동 테스트' 한 줄이 생깁니다 (확인 후 지우세요)
+function testNotion() {
+  var token = PropertiesService.getScriptProperties().getProperty("NOTION_TOKEN");
+  if (!token) throw new Error("스크립트 속성에 NOTION_TOKEN이 없습니다");
+  var r = toNotion({ name: "연동 테스트", phone: "010-0000-0000", career: "-", members: "-", worry: "테스트입니다. 지워도 됩니다", status: "신규" });
+  if (r.getResponseCode() !== 200) throw new Error("노션 연결 실패: " + r.getContentText());
+  Logger.log("성공! 노션에서 '연동 테스트' 줄을 확인하세요.");
 }
 
 function doGet() {
