@@ -2,6 +2,9 @@
 --  모션 메카닉 · 센터 랭킹
 --  Supabase → SQL Editor 에 붙여넣고 Run 하세요.
 --
+--  ■ 이미 한 번 실행했어도 그대로 다시 Run 하면 됩니다.
+--    (기록은 지워지지 않고, 새 게임을 받도록 함수만 갱신됩니다)
+--
 --  ■ 이 스크립트는 "새로 만들기"만 합니다.
 --    기존 테이블·함수(dp_inc_counter 등)를 수정하거나 지우지 않습니다.
 --    DROP / ALTER 문이 하나도 없는 것을 확인하실 수 있습니다.
@@ -17,10 +20,10 @@
 create table if not exists public.mc_rank (
   id          bigserial   primary key,
   ym          text        not null,   -- 'YYYY-MM' 한국시간 기준 월
-  ex          text        not null,   -- squat | lunge | press | row
-  dur         smallint    not null,   -- 30 | 60
+  ex          text        not null,   -- 게임·종목 (squat, tempo_squat, tgt_upper, hold_plank …)
+  dur         smallint    not null,   -- 제한 시간(초). 버티기는 0
   name        text        not null,   -- 회원이 적은 이름 (최대 8자)
-  reps        smallint    not null,   -- 끝까지 한 횟수
+  reps        smallint    not null,   -- 점수: 횟수 · 맞힌 개수 · 템포 점수 · 버틴 초
   created_at  timestamptz not null default now()
 );
 
@@ -47,12 +50,24 @@ as $$
 declare
   v_name text;
 begin
-  -- 정해진 종목·시간이 아니면 무시
-  if p_ex not in ('squat', 'lunge', 'press', 'row') then return; end if;
-  if p_dur not in (30, 60) then return; end if;
+  if p_reps is null or p_reps < 1 then return; end if;
 
-  -- 비정상 기록 차단 (30초에 90회, 60초에 180회를 넘을 수 없음)
-  if p_reps is null or p_reps < 1 or p_reps > p_dur * 3 then return; end if;
+  -- 게임별로 정해진 종목·시간·최대치가 아니면 무시 (비정상 기록 차단)
+  if p_ex in ('squat', 'lunge', 'press', 'row') then
+    -- 타임 어택: 30초에 90회, 60초에 180회를 넘을 수 없음
+    if p_dur not in (30, 60) or p_reps > p_dur * 3 then return; end if;
+  elsif p_ex in ('tempo_squat', 'tempo_lunge', 'tempo_press', 'tempo_row') then
+    -- 템포: 30초 · 박자당 최대 2점
+    if p_dur <> 30 or p_reps > 40 then return; end if;
+  elsif p_ex in ('tgt_upper', 'tgt_full') then
+    -- 타겟 터치: 30초에 90개를 넘을 수 없음
+    if p_dur <> 30 or p_reps > 90 then return; end if;
+  elsif p_ex in ('hold_squat', 'hold_plank', 'hold_t') then
+    -- 버티기: 시간 제한 없음(dur=0), 기록은 초 단위 · 최대 10분
+    if p_dur <> 0 or p_reps > 600 then return; end if;
+  else
+    return;
+  end if;
 
   -- 이름 정리: 앞뒤 공백 제거, 비어 있으면 '익명', 8자로 자름
   v_name := nullif(btrim(coalesce(p_name, '')), '');
