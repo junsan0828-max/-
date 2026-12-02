@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Activity, Play, Square, RotateCcw, Camera, Download, AlertTriangle, Maximize2, Minimize2, Repeat, ScanLine, Wrench, Timer, Trophy } from "lucide-react";
 import { track } from "../lib/counter";
+import GaitAnalysis from "./GaitAnalysis";
 import { fetchTop, addRank, type Rank } from "../lib/rank";
 import {
   GAMES, HOLDS, HOLD_OF, TGTS, TGT_OF, TEMPO_WORDS, TEMPO_PERIOD, TEMPO_DOWN, TEMPO_MAX, TEMPO_BEATS, TGT_TIMEOUT, HOLD_BREAK_MS,
@@ -203,7 +204,7 @@ const PARTS: { key: AnalyzePart; name: string; desc: string }[] = [
   { key: "upper", name: "상체", desc: "어깨·팔꿈치 정렬과 좌우 균형" },
   { key: "lower", name: "하체", desc: "고관절·무릎·발목 정렬" },
   { key: "full", name: "전신", desc: "머리부터 발까지 전체 정렬" },
-  { key: "gait", name: "보행", desc: "걸을 때의 움직임 패턴" },
+  { key: "gait", name: "보행", desc: "러닝머신 측면 촬영 · 걸음 대칭·무릎·고관절" },
 ];
 
 const card: React.CSSProperties = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: 16 };
@@ -679,6 +680,18 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
     if (pct >= 100) { handsUpRef.current = 0; setHandsUpPct(0); setClapTrigger((c) => c + 1); }
   }
 
+  // 보행 분석은 자체 카메라를 쓰므로, 열 때 이 화면의 카메라를 끕니다 (휴대폰은 카메라 두 개를 동시에 못 씀)
+  useEffect(() => {
+    if (!(mode === "analyze" && part === "gait")) return;
+    cancelAnimationFrame(rafRef.current);
+    const v = videoRef.current;
+    (v?.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
+    if (v) v.srcObject = null;
+    landmarkerRef.current?.close?.(); landmarkerRef.current = null;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    setFull(false); setStatus("idle"); recRef.current = false; setRecording(false);
+  }, [mode, part]);
+
   async function startCamera() {
     setStatus("loading"); setErrMsg("");
     try {
@@ -1102,7 +1115,7 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
                 );
               })}
             </div>
-            <div style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", background: "#f8fafc", borderStyle: "dashed" }}>
+            {part !== "gait" && <div style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", background: "#f8fafc", borderStyle: "dashed" }}>
               <Wrench size={18} color="#64748b" style={{ flexShrink: 0, marginTop: 2 }} />
               <div>
                 <b style={{ fontSize: 14, display: "block", marginBottom: 4 }}>{PARTS.find((x) => x.key === part)?.name} 분석 — 준비 중</b>
@@ -1110,11 +1123,12 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
                   어떤 항목을 어떤 기준으로 볼지 함께 정한 뒤 추가합니다. 아래 카메라로 관절 위치는 지금도 확인할 수 있습니다.
                 </p>
               </div>
-            </div>
+            </div>}
+            {part === "gait" && <GaitAnalysis />}
           </>
         )}
 
-        <div
+        {!(mode === "analyze" && part === "gait") && <div
           ref={stageRef}
           onPointerDown={onStageTap}
           style={full
@@ -1297,9 +1311,9 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
               )}
             </>
           )}
-        </div>
+        </div>}
 
-        {status === "ready" && (
+        {status === "ready" && !(mode === "analyze" && part === "gait") && (
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button
               onClick={toggleFull}
@@ -1555,13 +1569,13 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
           </div>
         )}
 
-        <div style={{ ...card, display: "flex", gap: 10, alignItems: "flex-start", background: "#fff7ed", border: "1px solid #fdba74" }}>
+        {!(mode === "analyze" && part === "gait") && <div style={{ ...card, display: "flex", gap: 10, alignItems: "flex-start", background: "#fff7ed", border: "1px solid #fdba74" }}>
           <AlertTriangle size={16} color="#ea580c" style={{ flexShrink: 0, marginTop: 2 }} />
           <p style={{ fontSize: 12.5, color: "#7c2d12", lineHeight: 1.7, margin: 0 }}>
             카메라로 추정한 값이라 각도에 몇 도 오차가 있습니다. 운동 경과를 회원에게 설명하는 자료이며 <b>의학적 진단이 아닙니다</b>.
             정면 촬영이라 무릎·고관절을 앞뒤로 굽히는 깊이는 정확하지 않을 수 있습니다. 전신이 보이고 밝은 곳에서, 몸에 붙는 옷으로 측정하면 더 정확합니다.
           </p>
-        </div>
+        </div>}
       </main>
     </div>
   );
