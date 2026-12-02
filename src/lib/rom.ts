@@ -33,7 +33,14 @@ const vec = (a: RPt, b: RPt): [number, number] => [b.x - a.x, b.y - a.y];
 
 /** 정면인지 측면인지: 어깨너비 / 몸통 길이 (화면 비율 보정) */
 export function viewOf(lm: RPt[], asp: number): "front" | "side" | null {
-  if (![11, 12, 23, 24].every((i) => ok(lm[i], 0.4))) return null;
+  if (![23, 24].every((i) => ok(lm[i], 0.4))) {
+    // 골반이 화면 밖: 어깨너비를 귀 사이 거리와 비교 (정면이면 어깨가 귀 사이의 2배 이상)
+    if (![11, 12, 7, 8].every((i) => ok(lm[i], 0.4))) return null;
+    const sw = Math.hypot((lm[11].x - lm[12].x) * asp, lm[11].y - lm[12].y);
+    const ew = Math.hypot((lm[7].x - lm[8].x) * asp, lm[7].y - lm[8].y);
+    return ew > 0.01 && sw / ew >= 1.8 ? "front" : sw / Math.max(ew, 0.01) <= 1.2 ? "side" : null;
+  }
+  if (![11, 12].every((i) => ok(lm[i], 0.4))) return null;
   const sw = Math.hypot((lm[11].x - lm[12].x) * asp, lm[11].y - lm[12].y);
   const tor = Math.hypot(((lm[11].x + lm[12].x) - (lm[23].x + lm[24].x)) / 2 * asp, ((lm[11].y + lm[12].y) - (lm[23].y + lm[24].y)) / 2);
   if (tor < 0.02) return null;
@@ -56,20 +63,33 @@ function facing(lm: RPt[]): 1 | -1 | 0 {
   return Math.abs(d) < 0.01 ? 0 : d > 0 ? 1 : -1;
 }
 
+/** 몸통 아래쪽 방향 (팔 각도의 기준선)
+    1) 어깨 중앙 → 골반 중앙  2) 그쪽 어깨 → 골반
+    3) 골반이 화면 밖일 때(가까이 선 경우): 정면이면 어깨선에 수직인 아래 방향, 측면이면 화면 수직 아래 */
+export function trunkDown(lm: RPt[], s: RSide, asp: number): [number, number] | null {
+  const I = IX[s];
+  const need = (...ids: number[]) => ids.every((i) => ok(lm[i], 0.45));
+  if (need(11, 12, 23, 24)) return [(lm[23].x + lm[24].x - lm[11].x - lm[12].x) / 2, (lm[23].y + lm[24].y - lm[11].y - lm[12].y) / 2];
+  if (need(I.sh, I.hip)) return vec(lm[I.sh], lm[I.hip]);
+  if (need(11, 12)) {
+    const sx = (lm[12].x - lm[11].x) * asp, sy = lm[12].y - lm[11].y;
+    const w = Math.hypot(sx, sy);
+    // 어깨너비가 충분하면 정면으로 보고 어깨선의 수직 방향을 씁니다
+    if (w > 0.08) { let px = -sy, py = sx; if (py < 0) { px = -px; py = -py; } return [px / asp, py]; }
+  }
+  if (need(I.sh)) return [0, 1];
+  return null;
+}
+
 /** 한쪽의 가동 각도. 측정할 수 없으면 null */
 export function romAngle(key: RomKey, lm: RPt[], s: RSide, asp: number): number | null {
   const I = IX[s];
   const need = (...ids: number[]) => ids.every((i) => ok(lm[i], 0.45));
-  // 몸통 아래쪽 방향 (어깨 중앙 → 골반 중앙). 한쪽만 보이면 그쪽 어깨→골반
-  const trunkDown = (): [number, number] | null => {
-    if (need(11, 12, 23, 24)) return [(lm[23].x + lm[24].x - lm[11].x - lm[12].x) / 2, (lm[23].y + lm[24].y - lm[11].y - lm[12].y) / 2];
-    if (need(I.sh, I.hip)) return vec(lm[I.sh], lm[I.hip]);
-    return null;
-  };
+  const td0 = () => trunkDown(lm, s, asp);
   switch (key) {
     case "shFlex": case "shAbd": case "shExt": {
       if (!need(I.sh, I.el)) return null;
-      const td = trunkDown(); if (!td) return null;
+      const td = td0(); if (!td) return null;
       const arm = vec(lm[I.sh], lm[I.el]);
       const a = between(td[0], td[1], arm[0], arm[1], asp);
       if (key === "shAbd") return a;
@@ -87,13 +107,13 @@ export function romAngle(key: RomKey, lm: RPt[], s: RSide, asp: number): number 
     }
     case "hipFlex": {
       if (!need(I.hip, I.kn)) return null;
-      const td = trunkDown(); if (!td) return null;
+      const td = td0(); if (!td) return null;
       const th = vec(lm[I.hip], lm[I.kn]);
       return between(td[0], td[1], th[0], th[1], asp);
     }
     case "hipAbd": {
       if (!need(I.hip, I.kn)) return null;
-      const td = trunkDown(); if (!td) return null;
+      const td = td0(); if (!td) return null;
       const th = vec(lm[I.hip], lm[I.kn]);
       return between(td[0], td[1], th[0], th[1], asp);
     }
@@ -106,11 +126,9 @@ export function romAngle(key: RomKey, lm: RPt[], s: RSide, asp: number): number 
 }
 
 /** 화면에 각도 호를 그리기 위한 꼭짓점과 두 방향 (두 방향 사이 각 = 표시 각도) */
-export function romGeom(key: RomKey, lm: RPt[], s: RSide): { v: RPt; a: [number, number]; b: [number, number]; seg: [number, number][] } | null {
+export function romGeom(key: RomKey, lm: RPt[], s: RSide, asp: number): { v: RPt; a: [number, number]; b: [number, number]; seg: [number, number][] } | null {
   const I = IX[s];
-  const td: [number, number] = ok(lm[11], 0.45) && ok(lm[12], 0.45) && ok(lm[23], 0.45) && ok(lm[24], 0.45)
-    ? [(lm[23].x + lm[24].x - lm[11].x - lm[12].x) / 2, (lm[23].y + lm[24].y - lm[11].y - lm[12].y) / 2]
-    : vec(lm[I.sh], lm[I.hip]);
+  const td = trunkDown(lm, s, asp) ?? [0, 1];
   const neg = (p: [number, number]): [number, number] => [-p[0], -p[1]];
   switch (key) {
     case "shFlex": case "shExt": case "shAbd": return { v: lm[I.sh], a: td, b: vec(lm[I.sh], lm[I.el]), seg: [[I.sh, I.el], [I.el, I.wr]] };

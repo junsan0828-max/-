@@ -112,7 +112,7 @@ export default function RomCheck() {
       const p = px(lm![a]), q = px(lm![b]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
     });
     sides.forEach((s) => {
-      const g = romGeom(k, lm!, s); const cur = trRef.current[s].cur;
+      const g = romGeom(k, lm!, s, w / h); const cur = trRef.current[s].cur;
       if (!g || cur === null) return;
       const color = s === "L" ? "#38bdf8" : "#fb923c";
       ctx.strokeStyle = color; ctx.lineWidth = lw * 1.8;
