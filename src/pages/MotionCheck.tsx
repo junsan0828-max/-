@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Activity, Play, Square, RotateCcw, Camera, Download, AlertTriangle, Maximize2, Minimize2, Repeat, ScanLine, Wrench, Timer, Trophy } from "lucide-react";
 import { track } from "../lib/counter";
 import GaitAnalysis from "./GaitAnalysis";
+import RomCheck from "./RomCheck";
 import { fetchTop, addRank, type Rank } from "../lib/rank";
 import {
   GAMES, HOLDS, HOLD_OF, TGTS, TGT_OF, TEMPO_WORDS, TEMPO_PERIOD, TEMPO_DOWN, TEMPO_MAX, TEMPO_BEATS, TGT_TIMEOUT, HOLD_BREAK_MS,
@@ -199,8 +200,9 @@ type Stats = Record<string, { min: number; max: number; last: number }>;
 const newStats = (): Stats => Object.fromEntries(JOINTS.map((j) => [j.key, { min: 999, max: -999, last: 0 }]));
 
 type Mode = "count" | "analyze";
-type AnalyzePart = "upper" | "lower" | "full" | "gait";
+type AnalyzePart = "rom" | "upper" | "lower" | "full" | "gait";
 const PARTS: { key: AnalyzePart; name: string; desc: string }[] = [
+  { key: "rom", name: "가동범위", desc: "움직이면 관절 각도 실시간 표시" },
   { key: "upper", name: "상체", desc: "어깨·팔꿈치 정렬과 좌우 균형" },
   { key: "lower", name: "하체", desc: "고관절·무릎·발목 정렬" },
   { key: "full", name: "전신", desc: "머리부터 발까지 전체 정렬" },
@@ -295,7 +297,7 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
   const [people, setPeople] = useState(0);
   const [locked, setLocked] = useState(false);
   const [mode, setMode] = useState<Mode>("count");
-  const [part, setPart] = useState<AnalyzePart>("full");
+  const [part, setPart] = useState<AnalyzePart>("rom");
   const stageRef = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   // 랭킹 종목 (게임 모드에서 기준 관절을 고정)
@@ -682,7 +684,7 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
 
   // 보행 분석은 자체 카메라를 쓰므로, 열 때 이 화면의 카메라를 끕니다 (휴대폰은 카메라 두 개를 동시에 못 씀)
   useEffect(() => {
-    if (!(mode === "analyze" && part === "gait")) return;
+    if (!(mode === "analyze" && (part === "gait" || part === "rom"))) return;
     cancelAnimationFrame(rafRef.current);
     const v = videoRef.current;
     (v?.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
@@ -1115,7 +1117,7 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
                 );
               })}
             </div>
-            {part !== "gait" && <div style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", background: "#f8fafc", borderStyle: "dashed" }}>
+            {part !== "gait" && part !== "rom" && <div style={{ ...card, display: "flex", gap: 12, alignItems: "flex-start", background: "#f8fafc", borderStyle: "dashed" }}>
               <Wrench size={18} color="#64748b" style={{ flexShrink: 0, marginTop: 2 }} />
               <div>
                 <b style={{ fontSize: 14, display: "block", marginBottom: 4 }}>{PARTS.find((x) => x.key === part)?.name} 분석 — 준비 중</b>
@@ -1125,10 +1127,11 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
               </div>
             </div>}
             {part === "gait" && <GaitAnalysis />}
+            {part === "rom" && <RomCheck />}
           </>
         )}
 
-        {!(mode === "analyze" && part === "gait") && <div
+        {!(mode === "analyze" && (part === "gait" || part === "rom")) && <div
           ref={stageRef}
           onPointerDown={onStageTap}
           style={full
@@ -1313,7 +1316,7 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
           )}
         </div>}
 
-        {status === "ready" && !(mode === "analyze" && part === "gait") && (
+        {status === "ready" && !(mode === "analyze" && (part === "gait" || part === "rom")) && (
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button
               onClick={toggleFull}
@@ -1569,7 +1572,7 @@ export default function MotionCheck({ pro = false }: { pro?: boolean }) {
           </div>
         )}
 
-        {!(mode === "analyze" && part === "gait") && <div style={{ ...card, display: "flex", gap: 10, alignItems: "flex-start", background: "#fff7ed", border: "1px solid #fdba74" }}>
+        {!(mode === "analyze" && (part === "gait" || part === "rom")) && <div style={{ ...card, display: "flex", gap: 10, alignItems: "flex-start", background: "#fff7ed", border: "1px solid #fdba74" }}>
           <AlertTriangle size={16} color="#ea580c" style={{ flexShrink: 0, marginTop: 2 }} />
           <p style={{ fontSize: 12.5, color: "#7c2d12", lineHeight: 1.7, margin: 0 }}>
             카메라로 추정한 값이라 각도에 몇 도 오차가 있습니다. 운동 경과를 회원에게 설명하는 자료이며 <b>의학적 진단이 아닙니다</b>.
