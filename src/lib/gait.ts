@@ -220,3 +220,159 @@ export const NORMAL_KNEE = Array.from({ length: 51 }, (_, k) => {
   const swing = 60 * Math.exp(-(((p - 0.72) / 0.12) ** 2));
   return 3 + lrBump + swing;
 });
+
+/* ════════════════════════════════════════════════════════════════
+   후면 분석 (러닝머신 뒤에서 촬영) — 좌우 방향 움직임
+   걷기 중 2D 영상의 정상 범위 자료가 적어서, 판정은 왼쪽·오른쪽 비교를 중심으로 합니다.
+   - 골반 처짐: 교과서 정상 보행에서 디딘 다리 반대쪽 골반이 약 5° 내려감 (Perry 계열)
+   - 몸통 기울기·무릎 안으로 모임: 걷기 기준 정상값 자료 부족 → 카메라 오차를 감안한 판단 기준
+   ════════════════════════════════════════════════════════════════ */
+
+export type RearPair = { key: string; name: string; unit: string; L: number | null; R: number | null; gL: Grade; gR: Grade; diff: number | null; gDiff: Grade; normal: string; meaning: string };
+export type RearResult = {
+  ok: boolean; reason?: string; strides: number; durationS: number; quality: number;
+  pairs: RearPair[]; metrics: Metric[];
+  pelvisCurve: number[]; trunkCurve: number[];   // 왼발 디딤 중간 → 다음 왼발 디딤 중간 (0~100%)
+  poseL: GaitPt[] | null; poseR: GaitPt[] | null;
+};
+
+const PAIRS_LR: [number, number][] = [[11, 12], [13, 14], [15, 16], [23, 24], [25, 26], [27, 28], [29, 30], [31, 32], [7, 8]];
+/** 뒤에서 찍으면 사람의 왼쪽이 화면 왼쪽입니다. 모델이 등 쪽에서 좌우를 헷갈리는 경우가 있어 골반 위치로 맞춥니다 */
+function fixSides(lm: GaitPt[]): GaitPt[] {
+  if (lm[23].x <= lm[24].x) return lm;
+  const o = [...lm];
+  for (const [a, b] of PAIRS_LR) { o[a] = lm[b]; o[b] = lm[a]; }
+  return o;
+}
+
+export function analyzeGaitRear(frames: GaitFrame[], asp: number): RearResult {
+  const fail = (reason: string): RearResult => ({ ok: false, reason, strides: 0, durationS: 0, quality: 0, pairs: [], metrics: [], pelvisCurve: [], trunkCurve: [], poseL: null, poseR: null });
+  if (frames.length < 60) return fail("촬영된 장면이 너무 짧습니다. 30초 동안 걸어 주세요.");
+  const need = [11, 12, 23, 24, 25, 26, 27, 28];
+  const good = frames.filter((f) => need.every((i) => vis(f.lm[i]) > 0.4)).map((f) => ({ t: f.t, lm: fixSides(f.lm) }));
+  const quality = good.length / frames.length;
+  if (good.length < 60) return fail("몸이 잘 보이지 않습니다. 뒤에서 머리부터 발끝까지 화면에 다 들어오게 찍어 주세요.");
+
+  const X = (p: GaitPt) => p.x * asp;
+  const hipW = median(good.map((f) => Math.hypot(X(f.lm[24]) - X(f.lm[23]), f.lm[24].y - f.lm[23].y)));
+  const legLen = median(good.map((f) => ((f.lm[27].y - f.lm[23].y) + (f.lm[28].y - f.lm[24].y)) / 2));
+  if (hipW < 0.02 || legLen < 0.05) return fail("사람이 너무 작게 찍혔습니다. 카메라를 조금 더 가까이 놓아 주세요.");
+  // 뒷모습인지: 어깨너비가 몸통 길이에 비해 충분히 넓어야 합니다
+  const sw = median(good.map((f) => Math.abs(X(f.lm[12]) - X(f.lm[11]))));
+  const torso = median(good.map((f) => (f.lm[23].y + f.lm[24].y - f.lm[11].y - f.lm[12].y) / 2));
+  if (sw / torso < 0.3) return fail("옆모습으로 찍힌 것 같습니다. 후면 분석은 러닝머신 바로 뒤에서 찍어 주세요.");
+
+  const t = good.map((f) => f.t);
+  // 디딘 발은 카메라 쪽으로 내려오고, 떠 있는 발은 위로 올라갑니다 → 왼발이 더 아래 있을 때가 왼발 디딤 중간
+  const dY = smooth(t, good.map((f) => (f.lm[27].y - f.lm[28].y) / legLen), 60);
+  const span = (() => { const s = [...dY].sort((a, b) => a - b); return s[Math.floor(s.length * 0.95)] - s[Math.floor(s.length * 0.05)]; })();
+  const mL = peaks(t, dY, 350, span * 0.35);
+  const mR = peaks(t, dY.map((v) => -v), 350, span * 0.35);
+  const ptL = mL.map((i) => peakTime(t, dY, i));
+  let strides: [number, number][] = [];
+  for (let i = 0; i + 1 < mL.length; i++) { const d = ptL[i + 1] - ptL[i]; if (d >= 700 && d <= 2200) strides.push([i, i + 1]); }
+  const medD = median(strides.map(([a, b]) => ptL[b] - ptL[a]));
+  strides = strides.filter(([a, b]) => Math.abs(ptL[b] - ptL[a] - medD) <= medD * 0.25);
+  if (strides.length < 6) return fail(`걸음을 ${strides.length}번밖에 찾지 못했습니다. 러닝머신 속도를 4~5km/h로 두고 30초 이상 걸어 주세요.`);
+
+  const deg = (r: number) => (r * 180) / Math.PI;
+  // 골반 기울기: + 이면 오른쪽 골반이 낮음
+  const pelvis = good.map((f) => deg(Math.atan2(f.lm[24].y - f.lm[23].y, X(f.lm[24]) - X(f.lm[23]))));
+  const shoulder = good.map((f) => deg(Math.atan2(f.lm[12].y - f.lm[11].y, X(f.lm[12]) - X(f.lm[11]))));
+  // 몸통 기울기: + 이면 어깨가 화면 오른쪽(사람의 오른쪽)으로
+  const trunk = good.map((f) => deg(Math.atan2(((X(f.lm[11]) + X(f.lm[12])) - (X(f.lm[23]) + X(f.lm[24]))) / 2, ((f.lm[23].y + f.lm[24].y) - (f.lm[11].y + f.lm[12].y)) / 2)));
+  const hipX = good.map((f) => (X(f.lm[23]) + X(f.lm[24])) / 2);
+  const hipY = good.map((f) => (f.lm[23].y + f.lm[24].y) / 2);
+  const pS = smooth(t, pelvis, 50), tS = smooth(t, trunk, 50), hxS = smooth(t, hipX, 50), hyS = smooth(t, hipY, 50);
+  const pBase = median(pS), tBase = median(tS), hxBase = median(hxS);
+
+  // 무릎 안으로 모임: 골반-발목 선에서 무릎이 몸 안쪽으로 벗어난 각도 (+ = 안쪽)
+  const fppa = (f: GaitPt[], s: Side) => {
+    const [h, k, a] = s === "L" ? [f[23], f[25], f[27]] : [f[24], f[26], f[28]];
+    const inner = 180 - ang(h, k, a, asp);
+    const lineX = X(h) + (X(a) - X(h)) * ((k.y - h.y) / ((a.y - h.y) || 1e-6));
+    const medial = s === "L" ? X(k) > lineX : X(k) < lineX;
+    return medial ? inner : -inner;
+  };
+
+  const win = (tc: number, T: number, lo: number, hi: number) => {
+    const idx: number[] = [];
+    for (let i = 0; i < t.length; i++) if (t[i] >= tc + lo * T && t[i] <= tc + hi * T) idx.push(i);
+    return idx;
+  };
+  const evL = mL.map((i) => peakTime(t, dY, i)), evR = mR.map((i) => peakTime(t, dY.map((v) => -v), i));
+  const collect = (ev: number[], s: Side) => {
+    const drop: number[] = [], lean: number[] = [], knee: number[] = [], shift: number[] = [], ankX: number[] = [];
+    for (const tc of ev) {
+      const early = win(tc, medD, -0.25, 0.1), mid = win(tc, medD, -0.08, 0.08);
+      if (early.length < 3 || mid.length < 2) continue;
+      const sg = s === "L" ? 1 : -1;   // 왼발 디딤: 오른쪽 골반이 내려가면 + / 오른발 디딤: 반대
+      drop.push(Math.max(...early.map((i) => sg * (pS[i] - pBase))));
+      lean.push(Math.max(...early.map((i) => -sg * (tS[i] - tBase))));   // 디딘 쪽으로 기우는 양
+      knee.push(median(mid.map((i) => fppa(good[i].lm, s))));
+      shift.push(Math.max(...mid.map((i) => (-sg * (hxS[i] - hxBase)) / hipW)) * 100);
+      ankX.push(median(mid.map((i) => X(good[i].lm[s === "L" ? 27 : 28]))));
+    }
+    return { drop, lean, knee, shift, ankX };
+  };
+  const cL = collect(evL, "L"), cR = collect(evR, "R");
+  if (cL.drop.length < 4 || cR.drop.length < 4) return fail("양발 디딤을 충분히 찾지 못했습니다. 두 다리가 모두 보이게 정확히 뒤에서 찍어 주세요.");
+
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const g = (v: number | null, good: number, warn: number): Grade => (v === null ? "none" : v <= good ? "good" : v <= warn ? "warn" : "bad");
+  const pair = (key: string, name: string, unit: string, L: number, R: number, gd: number, wn: number, dGood: number, dWarn: number, normal: string, meaning: string): RearPair => {
+    const d = Math.abs(L - R);
+    return { key, name, unit, L: r1(L), R: r1(R), gL: g(L, gd, wn), gR: g(R, gd, wn), diff: r1(d), gDiff: g(d, dGood, dWarn), normal, meaning };
+  };
+  const pairs: RearPair[] = [
+    pair("drop", "반대쪽 골반 처짐", "°", median(cL.drop), median(cR.drop), 5, 8, 2, 4,
+      "약 5° 이하 (교과서 정상 보행)", "한 발로 디딜 때 반대쪽 골반이 내려가는 정도. 크면 디딘 쪽 엉덩이 옆 근육(중둔근) 약화를 의심합니다"),
+    pair("lean", "몸통이 디딘 쪽으로 기울기", "°", Math.max(0, median(cL.lean)), Math.max(0, median(cR.lean)), 4, 8, 2, 4,
+      "4° 이하 (판단 기준)", "골반이 처지는 걸 상체를 기울여 보상하는 패턴. 고관절 통증을 피할 때도 나타납니다"),
+    pair("knee", "무릎 안으로 모임", "°", median(cL.knee), median(cR.knee), 5, 10, 3, 6,
+      "5° 이하 (판단 기준)", "디딘 다리의 무릎이 골반-발목 선보다 안쪽으로 들어가는 정도. 크면 중둔근·외회전근 약화, 발이 안쪽으로 무너짐을 의심합니다"),
+    pair("shift", "무게중심이 디딘 쪽으로 이동", "%", median(cL.shift), median(cR.shift), 999, 999, 15, 30,
+      "좌우가 비슷할수록 좋음 (골반 너비 대비 %)", "디딜 때 골반이 그쪽으로 옮겨가는 양. 한쪽만 적으면 그 다리에 체중을 덜 싣는다는 뜻 — 통증·근력 차이를 의심합니다"),
+  ];
+  // 무게중심 이동은 크기보다 좌우 균형이 중요 → 작은 쪽 / 큰 쪽 비율로 판정
+  {
+    const a = Math.max(0, pairs[3].L ?? 0), b = Math.max(0, pairs[3].R ?? 0), ratio = Math.max(a, b) > 0 ? Math.min(a, b) / Math.max(a, b) : 1;
+    pairs[3].gL = "none"; pairs[3].gR = "none";
+    pairs[3].gDiff = ratio >= 0.8 ? "good" : ratio >= 0.6 ? "warn" : "bad";
+    pairs[3].normal = "작은 쪽이 큰 쪽의 80% 이상 (골반 너비 대비 %)";
+  }
+
+  // 보폭 너비: 왼발 디딤 위치와 다음 오른발 디딤 위치의 좌우 거리 (골반 너비 대비)
+  const widthR = (() => {
+    const xsL = median(cL.ankX), xsR = median(cR.ankX);
+    return (xsR - xsL) / hipW;
+  })();
+  const vert = median(strides.map(([a, b]) => {
+    const ids = win(ptL[a], ptL[b] - ptL[a], 0, 1);
+    const ys = ids.map((i) => hyS[i]);
+    return ((Math.max(...ys) - Math.min(...ys)) / legLen) * 100;
+  }));
+  const shTilt = median(shoulder.map((v, i) => v - pelvis[i]));
+  const metrics: Metric[] = [
+    { key: "width", name: "보폭 너비", value: r1(widthR), unit: "× 골반 너비", grade: widthR < 0.15 ? "bad" : widthR < 0.35 || widthR > 1.4 ? "warn" : "good", normal: "골반 너비의 0.35~1.4배 (판단 기준)",
+      meaning: widthR < 0.15 ? "발이 몸 가운데 선 근처나 반대편으로 넘어가며 디딥니다 — 엉덩이 바깥쪽·장경인대 부담" : widthR > 1.4 ? "발을 넓게 벌려 걷습니다 — 균형 불안을 보상하는 경우가 많습니다" : "발 디딤 간격이 적당합니다" },
+    { key: "vert", name: "무게중심 위아래 움직임", value: r1(vert), unit: "% 다리 길이", grade: "none", normal: "약 4~6% (기록용)", meaning: "걸을 때 몸이 위아래로 출렁이는 양. 다음 측정 때 같은 속도로 비교하는 기준입니다" },
+    { key: "sh", name: "어깨 높이 차 (골반 기준)", value: r1(Math.abs(shTilt)), unit: "°", grade: g(Math.abs(shTilt), 2, 4), normal: "2° 이하 (판단 기준)",
+      meaning: Math.abs(shTilt) < 0.5 ? "양쪽 어깨 높이가 비슷합니다" : `${shTilt > 0 ? "오른" : "왼"}쪽 어깨가 더 낮습니다. 골반 기준으로 재서 휴대폰이 조금 기울어도 영향이 적습니다` },
+  ];
+
+  // 한 걸음 동안 골반·몸통 기울기 평균 곡선
+  const curveOf = (sig: number[], base: number) => Array.from({ length: 51 }, (_, k) => mean(strides.map(([a, b]) => {
+    const tt = ptL[a] + ((ptL[b] - ptL[a]) * k) / 50;
+    let j = 0; while (j + 1 < t.length && t[j + 1] < tt) j++;
+    return sig[j] - base;
+  })));
+  const nearIdx = (tc: number) => t.reduce((bi, v, i) => (Math.abs(v - tc) < Math.abs(t[bi] - tc) ? i : bi), 0);
+  const rep = strides.reduce((best, s) => (Math.abs(ptL[s[1]] - ptL[s[0]] - medD) < Math.abs(ptL[best[1]] - ptL[best[0]] - medD) ? s : best));
+  const rTc = evR.find((x) => x > ptL[rep[0]]) ?? evR[0];
+  return {
+    ok: true, strides: strides.length, durationS: Math.round((t[t.length - 1] - t[0]) / 1000), quality,
+    pairs, metrics, pelvisCurve: curveOf(pS, pBase), trunkCurve: curveOf(tS, tBase),
+    poseL: good[nearIdx(ptL[rep[0]])].lm, poseR: good[nearIdx(rTc)].lm,
+  };
+}
