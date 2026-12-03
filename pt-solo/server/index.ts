@@ -184,14 +184,30 @@ async function handleOAuthLogin(req: any, res: any, provider: string, providerId
 }
 
 app.get("/.well-known/assetlinks.json", (_req, res) => {
-  const sha256 = process.env.TWA_SHA256_CERT_FINGERPRINT || "";
+  // Play Console(kr.co.fitstep.twa) 딥 링크 검증용 — Play 앱 서명 인증서의 SHA-256 지문은
+  // 환경변수가 없어도 항상 포함되어야 한다.
+  const PLAY_APP_FINGERPRINT =
+    "B3:EA:4B:72:A9:94:7F:30:90:B9:4A:0D:B9:AF:FF:B7:BD:ED:0B:A2:6E:56:C9:81:46:92:F1:15:C3:A5:C3:89";
+  const extraFingerprints = (process.env.TWA_SHA256_CERT_FINGERPRINT || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const sha256List = Array.from(new Set([PLAY_APP_FINGERPRINT, ...extraFingerprints]));
   res.json([
     {
       relation: ["delegate_permission/common.handle_all_urls"],
       target: {
         namespace: "android_app",
         package_name: process.env.TWA_PACKAGE_NAME || "com.fitstep.app",
-        sha256_cert_fingerprints: sha256 ? [sha256] : [],
+        sha256_cert_fingerprints: extraFingerprints,
+      },
+    },
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: {
+        namespace: "android_app",
+        package_name: "kr.co.fitstep.twa",
+        sha256_cert_fingerprints: sha256List,
       },
     },
   ]);
