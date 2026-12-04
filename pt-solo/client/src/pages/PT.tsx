@@ -14,8 +14,7 @@ import {
 } from "@/components/ui/select";
 import {
   Search, ChevronRight, Dumbbell, Calendar, AlertCircle,
-  Clock, XCircle, CheckSquare, Square, CalendarPlus, X, UserPlus,
-  Pencil, RefreshCw, AlertTriangle,
+  Clock, XCircle, CalendarPlus, X, UserPlus, RefreshCw, Send,
 } from "lucide-react";
 import { useHasMembership, useHasSessions } from "@/hooks/useOperationMode";
 
@@ -42,7 +41,7 @@ const statusColors: Record<string, string> = {
 
 const EXTEND_PRESETS = [30, 60, 90, 180];
 
-type SpecialFilter = "none" | "unpaid" | "low_sessions" | "expiring" | "expired";
+type MemberFilter = "all" | "unpaid" | "renewal" | "expiring" | "expired" | "paused";
 
 const PAYMENT_METHODS = ["카드", "현금", "계좌이체", "지역화폐"] as const;
 const PROGRAM_TYPES = ["PT", "필라테스", "기타"];
@@ -325,75 +324,18 @@ function RegisterSheet({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
-function MemberPickModal({
-  open, onClose, title, subtitle, allMembers, onPick,
-}: {
-  open: boolean; onClose: () => void; title: string; subtitle: string;
-  allMembers: { id: number; name: string; phone?: string | null }[] | undefined;
-  onPick: (id: number) => void;
-}) {
-  const [q, setQ] = useState("");
-  const filtered = (allMembers ?? []).filter(m =>
-    !q.trim() || m.name.toLowerCase().includes(q.toLowerCase()) || (m.phone ?? "").includes(q)
-  );
-  return (
-    <Dialog open={open} onOpenChange={(o) => { onClose(); if (!o) setQ(""); }}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Pencil className="h-4 w-4 text-indigo-500" />
-            {title}
-          </DialogTitle>
-          <p className="text-xs text-muted-foreground">{subtitle}</p>
-        </DialogHeader>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <input
-            autoFocus
-            value={q}
-            onChange={e => setQ(e.target.value)}
-            placeholder="회원 이름 검색..."
-            className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-border bg-accent/30 focus:outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground/50"
-          />
-        </div>
-        <div className="space-y-1 max-h-72 overflow-y-auto -mx-1 px-1">
-          {!allMembers ? (
-            <p className="text-sm text-muted-foreground text-center py-6">로딩 중...</p>
-          ) : filtered.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-6">회원을 찾을 수 없습니다.</p>
-          ) : filtered.map(m => (
-            <button key={m.id} onClick={() => { onClose(); onPick(m.id); }}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-accent/40 transition-colors text-left">
-              <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${AVATAR_GRADIENTS[m.id % AVATAR_GRADIENTS.length]} flex items-center justify-center shrink-0`}>
-                <span className="text-sm font-semibold text-white">{m.name.charAt(0)}</span>
-              </div>
-              <div>
-                <p className="text-sm font-semibold">{m.name}</p>
-                {m.phone && <p className="text-xs text-muted-foreground">{m.phone}</p>}
-              </div>
-              <ChevronRight className="h-4 w-4 text-muted-foreground ml-auto shrink-0" />
-            </button>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function MembersTab() {
   const [, setLocation] = useLocation();
   const search_ = useSearch();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "paused">("all");
-  const [specialFilter, setSpecialFilter] = useState<SpecialFilter>("none");
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const [infoEditOpen, setInfoEditOpen] = useState(false);
+  const [filter, setFilter] = useState<MemberFilter>("all");
   const [renewalModalOpen, setRenewalModalOpen] = useState(false);
   const [renewalSelected, setRenewalSelected] = useState<Set<number>>(new Set());
   const hasMembership = useHasMembership();
   const hasSessions = useHasSessions();
   const [extendOpen, setExtendOpen] = useState(false);
+  const [extendIds, setExtendIds] = useState<Set<number>>(new Set());
+  const [extendPool, setExtendPool] = useState<number[]>([]);
   const [extendDays, setExtendDays] = useState(30);
   const [extendCustom, setExtendCustom] = useState("");
   const [showRegister, setShowRegister] = useState(false);
@@ -422,8 +364,6 @@ function MembersTab() {
     onSuccess: (data) => {
       toast.success(`${data.updated}명의 만료일이 연장되었습니다.`);
       setExtendOpen(false);
-      setSelectMode(false);
-      setSelectedIds(new Set());
       utils.members.list.invalidate();
     },
     onError: () => toast.error("연장 중 오류가 발생했습니다."),
@@ -442,164 +382,84 @@ function MembersTab() {
     ptPackages?.filter((pkg) => pkg.unpaidAmount && pkg.unpaidAmount > 0).map((pkg) => pkg.memberId) ?? []
   );
 
-  const counts = {
-    unpaid: members?.filter((m) => unpaidSet.has(m.id)).length ?? 0,
-    lowSessions: members?.filter((m) => {
-      const r = remainingMap[m.id];
-      return r !== undefined && r <= 3;
-    }).length ?? 0,
-    expiring: members?.filter((m) => {
-      const d = m.membershipEnd ? differenceInDays(new Date(m.membershipEnd), today) : null;
-      return d !== null && d >= 0 && d <= 7;
-    }).length ?? 0,
-    expired: members?.filter((m) => {
-      const d = m.membershipEnd ? differenceInDays(new Date(m.membershipEnd), today) : null;
-      return d !== null && d < 0;
-    }).length ?? 0,
+  const renewalMembers = Array.from(
+    new Map((lowSessions ?? []).map((m) => [m.id, { ...m, remaining: m.totalSessions - m.usedSessions }])).values()
+  );
+  const renewalSet = new Set(renewalMembers.map((m) => m.id));
+
+  const daysLeftOf = (m: { membershipEnd: string | null }) =>
+    m.membershipEnd ? differenceInDays(new Date(m.membershipEnd), today) : null;
+
+  const matches = (m: NonNullable<typeof members>[number], f: MemberFilter) => {
+    const d = daysLeftOf(m);
+    switch (f) {
+      case "unpaid": return unpaidSet.has(m.id);
+      case "renewal": return renewalSet.has(m.id);
+      case "expiring": return d !== null && d >= 0 && d <= 7;
+      case "expired": return d !== null && d < 0;
+      case "paused": return m.status === "paused";
+      default: return true;
+    }
   };
+
+  const filters = ([
+    { key: "all", label: "전체", show: true },
+    { key: "unpaid", label: "미수금", show: true },
+    { key: "renewal", label: "재등록 대상", show: hasSessions },
+    { key: "expiring", label: "만료 임박", show: hasMembership },
+    { key: "expired", label: "만료", show: hasMembership },
+    { key: "paused", label: "정지", show: true },
+  ] as const)
+    .filter((f) => f.show)
+    .map((f) => ({ ...f, count: members?.filter((m) => matches(m, f.key)).length ?? 0 }))
+    .filter((f) => f.key === "all" || f.key === filter || f.count > 0);
 
   const filtered = members?.filter((m) => {
     const matchSearch = m.name.includes(search) || (m.phone && m.phone.includes(search));
-    const matchStatus = statusFilter === "all" || m.status === statusFilter;
-    const daysLeft = m.membershipEnd ? differenceInDays(new Date(m.membershipEnd), today) : null;
-    const remaining = remainingMap[m.id];
-    let matchSpecial = true;
-    if (specialFilter === "unpaid") matchSpecial = unpaidSet.has(m.id);
-    else if (specialFilter === "low_sessions") matchSpecial = remaining !== undefined && remaining <= 3;
-    else if (specialFilter === "expiring") matchSpecial = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
-    else if (specialFilter === "expired") matchSpecial = daysLeft !== null && daysLeft < 0;
-    return matchSearch && matchStatus && matchSpecial;
+    return matchSearch && matches(m, filter);
   });
 
-  const toggleSpecial = (f: SpecialFilter) => setSpecialFilter((prev) => (prev === f ? "none" : f));
+  const action =
+    filter === "renewal" && filtered && filtered.length > 0
+      ? {
+          label: `재등록 안내 보내기 (${filtered.length}명)`,
+          icon: Send,
+          run: () => { setRenewalSelected(new Set(filtered.map((m) => m.id))); setRenewalModalOpen(true); },
+        }
+      : (filter === "expiring" || filter === "expired") && filtered && filtered.length > 0
+      ? {
+          label: `만료일 연장 (${filtered.length}명)`,
+          icon: CalendarPlus,
+          run: () => { setExtendPool(filtered.map((m) => m.id)); setExtendIds(new Set(filtered.map((m) => m.id))); setExtendDays(30); setExtendCustom(""); setExtendOpen(true); },
+        }
+      : null;
 
-  const toggleSelect = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setSelectedIds((prev) => {
+  const toggleIn = (setter: typeof setExtendIds, id: number) =>
+    setter((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
-  };
-
-  const toggleSelectAll = () => {
-    if (!filtered) return;
-    if (selectedIds.size === filtered.length) setSelectedIds(new Set());
-    else setSelectedIds(new Set(filtered.map((m) => m.id)));
-  };
 
   const effectiveDays = extendCustom ? parseInt(extendCustom) || 0 : extendDays;
 
   const handleExtend = () => {
     if (effectiveDays < 1) { toast.error("연장 일수를 입력해주세요."); return; }
-    bulkExtendMutation.mutate({ memberIds: Array.from(selectedIds), days: effectiveDays });
+    bulkExtendMutation.mutate({ memberIds: Array.from(extendIds), days: effectiveDays });
   };
 
-  const quickActions = [
-    { label: "정보 수정", icon: Pencil, color: "text-indigo-500", bg: "bg-indigo-500/10", border: "border-indigo-500/20", onClick: () => setInfoEditOpen(true), show: true },
-    { label: "만료 임박", icon: Clock, color: "text-amber-500", bg: "bg-amber-500/10", border: "border-amber-500/20", badge: counts.expiring || null, onClick: () => { setSpecialFilter(f => f === "expiring" ? "none" : "expiring"); }, show: hasMembership },
-    { label: "미수금", icon: AlertTriangle, color: "text-orange-500", bg: "bg-orange-500/10", border: "border-orange-500/20", badge: counts.unpaid || null, onClick: () => { setSpecialFilter(f => f === "unpaid" ? "none" : "unpaid"); }, show: true },
-    { label: "재등록 예정자", icon: RefreshCw, color: "text-cyan-500", bg: "bg-cyan-500/10", border: "border-cyan-500/20", badge: lowSessions?.length || null, onClick: () => { setRenewalSelected(new Set((lowSessions ?? []).map(m => m.id))); setRenewalModalOpen(true); }, show: hasSessions },
-  ].filter(a => a.show);
+  const extendTargets = members?.filter((m) => extendPool.includes(m.id)) ?? [];
 
   return (
-    <div className="space-y-4">
-      {/* 퀵 액션 */}
-      <div className={`grid gap-2 ${quickActions.length <= 3 ? "grid-cols-3" : "grid-cols-4"}`}>
-        {quickActions.map((a) => (
-          <button key={a.label} onClick={a.onClick}
-            className={`relative flex flex-col items-center gap-1.5 py-3 rounded-2xl border ${a.bg} ${a.border} active:scale-95 transition-transform`}>
-            {a.badge != null && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                {a.badge}
-              </span>
-            )}
-            <a.icon className={`h-4 w-4 ${a.color}`} />
-            <span className={`text-[10px] font-medium ${a.color} leading-tight text-center`}>{a.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* 정보 수정 모달 */}
-      <MemberPickModal open={infoEditOpen} onClose={() => setInfoEditOpen(false)}
-        title="회원 정보 수정" subtitle="이름으로 검색해 회원을 선택하세요"
-        allMembers={members}
-        onPick={(id) => setLocation(`/members/${id}`)} />
-
-      {/* 재등록 안내 모달 */}
-      <Dialog open={renewalModalOpen} onOpenChange={setRenewalModalOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 text-cyan-500" />
-              재등록 안내 보내기
-            </DialogTitle>
-            <p className="text-xs text-muted-foreground">
-              잔여 수업 5회 이하 회원 · FIT STEP+ 앱으로 재등록 안내 푸시를 보내요
-            </p>
-          </DialogHeader>
-          <div className="space-y-1 max-h-72 overflow-y-auto">
-            {!lowSessions || lowSessions.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">재등록 안내가 필요한 회원이 없습니다.</p>
-            ) : (
-              lowSessions.map(m => {
-                const remaining = m.totalSessions - m.usedSessions;
-                const checked = renewalSelected.has(m.id);
-                return (
-                  <label key={m.id} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-accent/40 transition-colors cursor-pointer">
-                    <input type="checkbox" className="accent-primary" checked={checked}
-                      onChange={() => setRenewalSelected(prev => {
-                        const next = new Set(prev);
-                        checked ? next.delete(m.id) : next.add(m.id);
-                        return next;
-                      })} />
-                    <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${AVATAR_GRADIENTS[m.id % AVATAR_GRADIENTS.length]} flex items-center justify-center shrink-0`}>
-                      <span className="text-sm font-semibold text-white">{m.name.charAt(0)}</span>
-                    </div>
-                    <div className="flex-1 text-left min-w-0">
-                      <p className="text-sm font-semibold truncate">{m.name}</p>
-                      {m.packageName && <p className="text-xs text-muted-foreground truncate">{m.packageName}</p>}
-                    </div>
-                    <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${remaining <= 0 ? "bg-red-500/15 text-red-500" : "bg-cyan-500/15 text-cyan-600"}`}>
-                      {remaining <= 0 ? "소진" : `${remaining}회 남음`}
-                    </span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-          {lowSessions && lowSessions.length > 0 && (
-            <Button className="w-full" disabled={renewalSelected.size === 0 || sendRenewalPushMutation.isPending}
-              onClick={() => sendRenewalPushMutation.mutate({ memberIds: Array.from(renewalSelected) })}>
-              {sendRenewalPushMutation.isPending ? "발송 중..." : `선택한 ${renewalSelected.size}명에게 알림 보내기`}
-            </Button>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          총 {members?.length ?? 0}명
-          {filtered && filtered.length !== members?.length && (
-            <span className="text-primary ml-1">· 필터 {filtered.length}명</span>
-          )}
-        </p>
-        <div className="flex gap-2">
-          {selectMode ? (
-            <Button size="sm" variant="ghost" onClick={() => { setSelectMode(false); setSelectedIds(new Set()); }} className="gap-1.5 text-muted-foreground">
-              <X className="h-4 w-4" />취소
-            </Button>
-          ) : (
-            <>
-              <Button size="sm" variant="outline" onClick={() => setSelectMode(true)} className="gap-1.5">
-                <CheckSquare className="h-4 w-4" />선택
-              </Button>
-              <Button size="sm" onClick={() => setShowRegister(true)} className="gap-1.5">
-                <UserPlus className="h-4 w-4" />회원 등록
-              </Button>
-            </>
-          )}
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold">회원관리</h1>
+          <p className="text-sm text-muted-foreground">총 {members?.length ?? 0}명</p>
         </div>
+        <Button onClick={() => setShowRegister(true)} className="gap-1.5 shrink-0">
+          <UserPlus className="h-4 w-4" />회원 등록
+        </Button>
       </div>
 
       <div className="relative">
@@ -612,53 +472,30 @@ function MembersTab() {
         />
       </div>
 
-      {/* 특수 필터 */}
-      <div className="grid grid-cols-2 gap-2">
-        {([
-          { key: "unpaid" as SpecialFilter, label: "미수금", count: counts.unpaid, icon: <AlertCircle className="h-3.5 w-3.5" />, show: true },
-          { key: "low_sessions" as SpecialFilter, label: "수업 3회 이하", count: counts.lowSessions, icon: <Dumbbell className="h-3.5 w-3.5" />, show: hasSessions },
-          { key: "expiring" as SpecialFilter, label: "만료 임박 (7일)", count: counts.expiring, icon: <Clock className="h-3.5 w-3.5" />, show: hasMembership },
-          { key: "expired" as SpecialFilter, label: "만료됨", count: counts.expired, icon: <XCircle className="h-3.5 w-3.5" />, show: hasMembership },
-        ] as const).filter(f => f.show).map((f) => (
-          <button
-            key={f.key}
-            onClick={() => toggleSpecial(f.key)}
-            className={`flex items-center justify-between px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
-              specialFilter === f.key
-                ? "bg-primary/10 text-primary border-primary/40"
-                : "bg-card text-muted-foreground border-border hover:border-primary/30"
-            }`}
-          >
-            <span className="flex items-center gap-1.5">{f.icon}{f.label}</span>
-            <span className={`text-base font-semibold ${specialFilter === f.key ? "" : "opacity-60"}`}>{f.count}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* 상태 필터 — 등록된 회원이 있을 때만 표시 */}
       {members && members.length > 0 && (
-        <div className="flex gap-1.5 flex-wrap">
-          {(["all", "active", "paused"] as const).map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1 rounded-full text-xs border transition-colors ${
-                statusFilter === s
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "border-border text-muted-foreground hover:border-primary/40"
-              }`}
-            >
-              {s === "all" ? "전체" : s === "active" ? "활성" : "정지"}
-            </button>
-          ))}
+        <div className="flex gap-1.5 overflow-x-auto -mx-4 px-4 pb-0.5 [scrollbar-width:none]">
+          {filters.map((f) => {
+            const on = filter === f.key;
+            return (
+              <button
+                key={f.key}
+                onClick={() => setFilter(on && f.key !== "all" ? "all" : f.key)}
+                className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  on ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border text-muted-foreground"
+                }`}
+              >
+                {f.label}
+                {f.key !== "all" && <span className={on ? "opacity-90" : "text-foreground font-semibold"}>{f.count}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      {selectMode && filtered && filtered.length > 0 && (
-        <button onClick={toggleSelectAll} className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors">
-          {selectedIds.size === filtered.length ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4" />}
-          전체 선택 ({filtered.length}명)
-        </button>
+      {action && (
+        <Button variant="outline" onClick={action.run} className="w-full gap-1.5 border-primary/40 text-primary">
+          <action.icon className="h-4 w-4" />{action.label}
+        </Button>
       )}
 
       {isLoading ? (
@@ -669,107 +506,90 @@ function MembersTab() {
         </div>
       ) : filtered?.length === 0 ? (
         <div className="text-center py-12 space-y-3 text-muted-foreground">
-          <p className="text-sm">{search || specialFilter !== "none" ? "조건에 맞는 회원이 없습니다." : "등록된 회원이 없습니다."}</p>
-          {!search && specialFilter === "none" && (
-            <Button size="sm" variant="outline" onClick={() => setShowRegister(true)} className="gap-1.5">
-              <UserPlus className="h-4 w-4" />회원 등록하기
+          <p className="text-sm">{search || filter !== "all" ? "조건에 맞는 회원이 없습니다." : "등록된 회원이 없습니다."}</p>
+          {!search && filter === "all" && (
+            <Button size="sm" onClick={() => setShowRegister(true)} className="gap-1.5">
+              <UserPlus className="h-4 w-4" />첫 회원 등록하기
             </Button>
           )}
         </div>
       ) : (
         <div className="space-y-2">
           {filtered?.map((member) => {
-            const daysLeft = member.membershipEnd ? differenceInDays(new Date(member.membershipEnd), today) : null;
+            const daysLeft = daysLeftOf(member);
             const isExpiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
             const isExpired = daysLeft !== null && daysLeft < 0;
             const hasUnpaid = unpaidSet.has(member.id);
-            const remainingSessions = remainingMap[member.id];
-            const isLowSessions = remainingSessions !== undefined && remainingSessions <= 3;
-            const isSelected = selectedIds.has(member.id);
-
-            // PT packages for this member
             const memberPkgs = ptPackages?.filter((p) => p.memberId === member.id && p.status === "active") ?? [];
 
             return (
               <button
                 key={member.id}
-                onClick={selectMode ? (e) => toggleSelect(member.id, e) : () => setLocation(`/members/${member.id}`)}
+                onClick={() => setLocation(`/members/${member.id}`)}
                 className={`w-full text-left p-4 rounded-lg bg-card border transition-colors ${
-                  selectMode
-                    ? isSelected ? "border-primary bg-primary/10" : "border-border hover:border-primary/30"
-                    : isExpiringSoon ? "border-amber-500/40 hover:border-primary/50"
-                    : isExpired ? "border-red-500/30 hover:border-primary/50"
-                    : hasUnpaid ? "border-orange-500/30 hover:border-primary/50"
-                    : "border-border hover:border-primary/50"
+                  isExpiringSoon ? "border-amber-500/40 hover:border-primary/50"
+                  : isExpired ? "border-red-500/30 hover:border-primary/50"
+                  : hasUnpaid ? "border-orange-500/30 hover:border-primary/50"
+                  : "border-border hover:border-primary/50"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    {selectMode && (
-                      <div className="shrink-0 mt-0.5">
-                        {isSelected ? <CheckSquare className="h-5 w-5 text-primary" /> : <Square className="h-5 w-5 text-muted-foreground" />}
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      {/* 1행: 이름 + 상태/경고 뱃지 */}
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <p className="font-semibold text-foreground">{member.name}</p>
-                        <span className={`text-xs px-1.5 py-0.5 rounded-full border ${statusColors[member.status] ?? ""}`}>
-                          {member.status === "active" ? "활성" : "정지"}
-                        </span>
-                        {member.grade === "vip" && (
-                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">VIP</span>
-                        )}
-                        {isExpiringSoon && (
-                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 border border-amber-500/30">D-{daysLeft}</span>
-                        )}
-                        {isExpired && (
-                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/30">만료</span>
-                        )}
-                        {hasUnpaid && (
-                          <span className="text-xs px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">미수금</span>
-                        )}
-                      </div>
-                      {/* 2행: 연락처 + 만료일 */}
-                      <div className="flex items-center justify-between mt-0.5 gap-2">
-                        <p className="text-xs text-muted-foreground truncate">
-                          {member.phone ?? member.email ?? "연락처 없음"}
-                        </p>
-                        {member.membershipEnd && (
-                          <p className="text-xs text-muted-foreground shrink-0">
-                            ~{format(new Date(member.membershipEnd), "yy.MM.dd")}
-                          </p>
-                        )}
-                      </div>
-                      {/* 3행: 프로그램 + 잔여 횟수 + 진행바 */}
-                      {memberPkgs.length > 0 && (
-                        <div className="mt-2 space-y-1.5">
-                          {memberPkgs.map((pkg) => {
-                            const pct = Math.min((pkg.usedSessions / pkg.totalSessions) * 100, 100);
-                            const remaining = pkg.totalSessions - pkg.usedSessions;
-                            const isLow = remaining <= 3;
-                            return (
-                              <div key={pkg.id}>
-                                <div className="flex items-center justify-between text-xs mb-1">
-                                  <span className="text-muted-foreground font-medium">{pkg.packageName || "PT 프로그램"}</span>
-                                  <span className={isLow ? "text-primary font-semibold" : "text-muted-foreground"}>
-                                    잔여 {remaining}회
-                                  </span>
-                                </div>
-                                <div className="w-full bg-border rounded-full h-1.5">
-                                  <div
-                                    className={`h-1.5 rounded-full transition-all ${isLow ? "bg-primary" : "bg-primary/60"}`}
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <p className="font-semibold text-foreground">{member.name}</p>
+                      {member.status === "paused" && (
+                        <span className={`text-xs px-1.5 py-0.5 rounded-full border ${statusColors.paused ?? ""}`}>정지</span>
+                      )}
+                      {member.grade === "vip" && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">VIP</span>
+                      )}
+                      {isExpiringSoon && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 border border-amber-500/30">D-{daysLeft}</span>
+                      )}
+                      {isExpired && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 border border-red-500/30">만료</span>
+                      )}
+                      {hasUnpaid && (
+                        <span className="text-xs px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-400 border border-orange-500/30">미수금</span>
                       )}
                     </div>
+                    <div className="flex items-center justify-between mt-0.5 gap-2">
+                      <p className="text-xs text-muted-foreground truncate">
+                        {member.phone ?? member.email ?? "연락처 없음"}
+                      </p>
+                      {member.membershipEnd && (
+                        <p className="text-xs text-muted-foreground shrink-0">
+                          ~{format(new Date(member.membershipEnd), "yy.MM.dd")}
+                        </p>
+                      )}
+                    </div>
+                    {memberPkgs.length > 0 && (
+                      <div className="mt-2 space-y-1.5">
+                        {memberPkgs.map((pkg) => {
+                          const pct = Math.min((pkg.usedSessions / pkg.totalSessions) * 100, 100);
+                          const remaining = pkg.totalSessions - pkg.usedSessions;
+                          const isLow = remaining <= 3;
+                          return (
+                            <div key={pkg.id}>
+                              <div className="flex items-center justify-between text-xs mb-1">
+                                <span className="text-muted-foreground font-medium">{pkg.packageName || "수업권"}</span>
+                                <span className={isLow ? "text-primary font-semibold" : "text-muted-foreground"}>
+                                  잔여 {remaining}회
+                                </span>
+                              </div>
+                              <div className="w-full bg-border rounded-full h-1.5">
+                                <div
+                                  className={`h-1.5 rounded-full transition-all ${isLow ? "bg-primary" : "bg-primary/60"}`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  {!selectMode && <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1" />}
+                  <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1" />
                 </div>
               </button>
             );
@@ -777,56 +597,85 @@ function MembersTab() {
         </div>
       )}
 
-      {selectMode && selectedIds.size > 0 && (
-        <div className="fixed bottom-20 md:bottom-4 left-0 right-0 flex justify-center z-40 px-4">
-          <div className="bg-card border border-border rounded-xl shadow-xl px-4 py-3 flex items-center gap-3 w-full max-w-md">
-            <p className="text-sm font-medium flex-1">
-              <span className="text-primary font-semibold">{selectedIds.size}명</span> 선택됨
-            </p>
-            <Button size="sm" onClick={() => { setExtendDays(30); setExtendCustom(""); setExtendOpen(true); }} className="gap-1.5">
-              <CalendarPlus className="h-4 w-4" />만료일 연장
-            </Button>
+      {/* 재등록 안내 모달 */}
+      <Dialog open={renewalModalOpen} onOpenChange={setRenewalModalOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RefreshCw className="h-4 w-4 text-cyan-500" />
+              재등록 안내 보내기
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground">잔여 수업 5회 이하 · FIT STEP+ 앱 알림으로 보내요</p>
+          </DialogHeader>
+          <div className="space-y-1 max-h-72 overflow-y-auto">
+            {renewalMembers.map((m) => {
+              const checked = renewalSelected.has(m.id);
+              return (
+                <label key={m.id} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-accent/40 transition-colors cursor-pointer">
+                  <input type="checkbox" className="accent-primary" checked={checked} onChange={() => toggleIn(setRenewalSelected, m.id)} />
+                  <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${AVATAR_GRADIENTS[m.id % AVATAR_GRADIENTS.length]} flex items-center justify-center shrink-0`}>
+                    <span className="text-sm font-semibold text-white">{m.name.charAt(0)}</span>
+                  </div>
+                  <div className="flex-1 text-left min-w-0">
+                    <p className="text-sm font-semibold truncate">{m.name}</p>
+                    {m.packageName && <p className="text-xs text-muted-foreground truncate">{m.packageName}</p>}
+                  </div>
+                  <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${m.remaining <= 0 ? "bg-red-500/15 text-red-500" : "bg-cyan-500/15 text-cyan-600"}`}>
+                    {m.remaining <= 0 ? "소진" : `${m.remaining}회 남음`}
+                  </span>
+                </label>
+              );
+            })}
           </div>
-        </div>
-      )}
+          <Button className="w-full" disabled={renewalSelected.size === 0 || sendRenewalPushMutation.isPending}
+            onClick={() => sendRenewalPushMutation.mutate({ memberIds: Array.from(renewalSelected) })}>
+            {sendRenewalPushMutation.isPending ? "발송 중..." : `${renewalSelected.size}명에게 보내기`}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
+      {/* 만료일 연장 모달 */}
       <Dialog open={extendOpen} onOpenChange={setExtendOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>만료일 일괄 연장</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-2">
-            <p className="text-sm text-muted-foreground">
-              선택한 <span className="font-medium text-foreground">{selectedIds.size}명</span>의 현재 만료일에서 N일을 연장합니다.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {EXTEND_PRESETS.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => { setExtendDays(d); setExtendCustom(""); }}
-                  className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${
-                    extendDays === d && !extendCustom
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "border-border text-muted-foreground hover:border-primary/40"
-                  }`}
-                >
-                  {d}일
-                </button>
-              ))}
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground mb-1.5">직접 입력</p>
-              <div className="flex items-center gap-2">
-                <Input type="number" min={1} placeholder="일수 입력" value={extendCustom} onChange={(e) => setExtendCustom(e.target.value)} className="w-32" />
-                <span className="text-sm text-muted-foreground">일</span>
-              </div>
-            </div>
-            {effectiveDays > 0 && <p className="text-sm text-primary font-medium">현재 만료일 기준 +{effectiveDays}일 연장</p>}
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CalendarPlus className="h-4 w-4 text-primary" />만료일 연장
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground">현재 만료일에서 선택한 일수만큼 늘려요</p>
+          </DialogHeader>
+          <div className="space-y-1 max-h-48 overflow-y-auto">
+            {extendTargets.map((m) => {
+              const d = daysLeftOf(m);
+              return (
+                <label key={m.id} className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-accent/40 transition-colors cursor-pointer">
+                  <input type="checkbox" className="accent-primary" checked={extendIds.has(m.id)} onChange={() => toggleIn(setExtendIds, m.id)} />
+                  <span className="flex-1 text-sm font-medium truncate">{m.name}</span>
+                  {d !== null && (
+                    <span className={`text-xs shrink-0 ${d < 0 ? "text-red-500" : "text-amber-600"}`}>{d < 0 ? `${-d}일 지남` : `D-${d}`}</span>
+                  )}
+                </label>
+              );
+            })}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setExtendOpen(false)}>취소</Button>
-            <Button onClick={handleExtend} disabled={effectiveDays < 1 || bulkExtendMutation.isPending}>
-              {bulkExtendMutation.isPending ? "처리 중..." : `${selectedIds.size}명 연장`}
-            </Button>
-          </DialogFooter>
+          <div className="flex flex-wrap gap-2">
+            {EXTEND_PRESETS.map((d) => (
+              <button
+                key={d}
+                onClick={() => { setExtendDays(d); setExtendCustom(""); }}
+                className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${
+                  extendDays === d && !extendCustom
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "border-border text-muted-foreground hover:border-primary/40"
+                }`}
+              >
+                {d}일
+              </button>
+            ))}
+            <Input type="number" min={1} placeholder="직접" value={extendCustom} onChange={(e) => setExtendCustom(e.target.value)} className="w-20 h-9" />
+          </div>
+          <Button className="w-full" onClick={handleExtend} disabled={extendIds.size === 0 || effectiveDays < 1 || bulkExtendMutation.isPending}>
+            {bulkExtendMutation.isPending ? "처리 중..." : `${extendIds.size}명 +${effectiveDays}일 연장`}
+          </Button>
         </DialogContent>
       </Dialog>
 
@@ -953,16 +802,5 @@ function TrainingLogTab() {
 }
 
 export default function PT() {
-  const { data: members } = trpc.members.list.useQuery();
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold">회원관리</h1>
-        <p className="text-sm text-muted-foreground">총 {members?.length ?? 0}명</p>
-      </div>
-
-      <MembersTab />
-    </div>
-  );
+  return <MembersTab />;
 }
