@@ -13,14 +13,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap">
 <style>
 :root{
-  --ink:#14161a; --body:#3d434d; --muted:#767d89; --line:#e1e4ea; --line2:#eef0f4;
-  --bg:#fbfbfc; --card:#fff; --red:#c0392b; --red-soft:#fdf1ef; --navy:#16263f;
-  --ok:#157347;
+  --ink:#0a0a0a; --body:#3a3a3a; --muted:#757575; --line:#dcdcdc; --line2:#efefef;
+  --bg:#f6f6f6; --card:#fff;
+  --red:#0a0a0a; --red-soft:#f0f0f0; --on-accent:#fff; --ok:#0a0a0a;
 }
 @media (prefers-color-scheme:dark){:root{
-  --ink:#f0f2f6; --body:#c3c9d4; --muted:#8e96a4; --line:#2b313c; --line2:#232832;
-  --bg:#101319; --card:#171b23; --red:#ff7a68; --red-soft:#2a1a18; --navy:#cfd9ea;
-  --ok:#5ec98a; color-scheme:dark;
+  --ink:#fafafa; --body:#c6c6c6; --muted:#8c8c8c; --line:#2e2e2e; --line2:#242424;
+  --bg:#0a0a0a; --card:#151515;
+  --red:#fafafa; --red-soft:#1e1e1e; --on-accent:#0a0a0a; --ok:#fafafa;
+  color-scheme:dark;
 }}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -36,25 +37,23 @@ img{max-width:100%}
 .top .wrap{display:flex;align-items:center;gap:12px;padding-block:13px}
 .logo{font-family:"Noto Serif KR",serif;font-weight:900;font-size:18px;color:var(--ink);letter-spacing:-.02em;text-decoration:none}
 .logo small{display:block;font-family:"Noto Sans KR",sans-serif;font-size:9.5px;font-weight:700;letter-spacing:.22em;color:var(--muted);margin-top:1px}
-.top .go{margin-left:auto;background:var(--red);color:#fff;text-decoration:none;font-size:13.5px;font-weight:700;padding:9px 15px;border-radius:7px;white-space:nowrap}
-@media (prefers-color-scheme:dark){.top .go{color:#1a0f0d}}
+.top .go{margin-left:auto;background:var(--red);color:var(--on-accent);text-decoration:none;font-size:13.5px;font-weight:700;padding:9px 15px;border-radius:7px;white-space:nowrap}
 
 /* 히어로 */
 .hero{border-bottom:1px solid var(--line);background:var(--card)}
 .hero .wrap{padding-block:54px 46px}
-.tag{display:inline-block;background:var(--red-soft);color:var(--red);font-size:12px;font-weight:700;letter-spacing:.04em;padding:6px 12px;border-radius:100px;margin-bottom:20px}
+.tag{display:inline-block;background:var(--ink);color:var(--on-accent);font-size:12px;font-weight:700;letter-spacing:.04em;padding:6px 13px;border-radius:100px;margin-bottom:20px}
 h1{font-size:clamp(29px,6.4vw,46px);line-height:1.3;font-weight:900;letter-spacing:-.025em}
 .lead{margin-top:20px;font-size:clamp(15.5px,2.3vw,17.5px);max-width:38em}
 .lead b{color:var(--ink);font-weight:700}
-.cta{display:inline-flex;align-items:center;gap:9px;margin-top:28px;background:var(--red);color:#fff;text-decoration:none;font-size:17px;font-weight:700;padding:16px 30px;border-radius:9px;border:0;cursor:pointer;font-family:inherit}
-@media (prefers-color-scheme:dark){.cta{color:#1a0f0d}}
-.cta:hover{filter:brightness(1.07)}
+.cta{display:inline-flex;align-items:center;gap:9px;margin-top:28px;background:var(--red);color:var(--on-accent);text-decoration:none;font-size:17px;font-weight:700;padding:16px 30px;border-radius:9px;border:0;cursor:pointer;font-family:inherit}
+.cta:hover{opacity:.84}
 .fine{margin-top:13px;font-size:13px;color:var(--muted)}
 
 /* 섹션 */
 section{border-bottom:1px solid var(--line)}
 section .wrap{padding-block:48px}
-.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.17em;color:var(--red);margin-bottom:11px}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.17em;color:var(--ink);margin-bottom:11px;padding-bottom:9px;border-bottom:2px solid var(--ink);display:inline-block}
 h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-height:1.4}
 .sub{margin-top:13px;max-width:40em}
 
@@ -63,7 +62,7 @@ h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-h
 .cards article{background:var(--card);padding:22px 20px;min-width:0}
 .cards h3{font-size:16.5px;font-weight:700;line-height:1.5;letter-spacing:-.01em}
 .cards p{margin-top:9px;font-size:14px;line-height:1.68;color:var(--body)}
-.kicker{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--red);margin-bottom:8px}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted);margin-bottom:8px}
 
 /* 실제 지면 예시 */
 .quote{margin-top:28px;border-left:3px solid var(--red);padding:4px 0 4px 18px}
@@ -95,13 +94,13 @@ form{margin-top:28px;display:grid;gap:17px}
 .f label em{font-style:normal;font-weight:400;color:var(--muted);margin-left:5px;font-size:12.5px}
 input,select{font:inherit;font-size:15.5px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:13px 14px;width:100%;min-width:0}
 input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px;border-color:transparent}
-input.bad,select.bad{border-color:var(--red);background:var(--red-soft)}
+input.bad,select.bad{border-color:var(--ink);border-width:2px;background:var(--red-soft)}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 .agree{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.6}
 .agree input{width:19px;height:19px;flex:0 0 19px;margin:2px 0 0;padding:0;accent-color:var(--red)}
 .agree span b{color:var(--ink)}
 .agree span small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
-.err{display:none;background:var(--red-soft);color:var(--red);font-size:13.5px;font-weight:700;border-radius:9px;padding:12px 14px}
+.err{display:none;background:var(--red-soft);color:var(--ink);font-size:13.5px;font-weight:700;border-left:3px solid var(--ink);border-radius:0 9px 9px 0;padding:12px 14px}
 .err.on{display:block}
 form .cta{margin-top:4px;width:100%;justify-content:center}
 .formnote{font-size:12.5px;color:var(--muted);text-align:center}
@@ -114,8 +113,7 @@ form .cta{margin-top:4px;width:100%;justify-content:center}
 .done .steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
 .done .steps li{display:flex;gap:10px;font-size:14px}
 .done .steps i{font-style:normal;color:var(--red);font-weight:700;flex:0 0 auto}
-#done{border-color:var(--ok)}
-#done h3{color:var(--ok)}
+#done{border-color:var(--ink);border-width:2px}
 pre.copy{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:14px;font-size:13px;font-family:inherit;margin:14px 0 0;color:var(--body)}
 .btns{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
 .btns a,.btns button{font:inherit;font-size:14px;font-weight:700;text-decoration:none;padding:11px 17px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -133,7 +131,7 @@ footer{background:var(--card)}
 footer .wrap{padding-block:34px;font-size:13px;color:var(--muted)}
 footer b{color:var(--ink);font-family:"Noto Serif KR",serif;font-size:15px;display:block;margin-bottom:9px}
 footer p + p{margin-top:6px}
-footer a{color:var(--red);font-weight:700;text-decoration:none}
+footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
