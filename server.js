@@ -164,31 +164,85 @@ ${setup ? "" : `<form method="post" action="/naf/login" autocomplete="on">
 </main></body></html>`;
 }
 
+// 이름에서 아이콘용 약자를 만듭니다. "통합 운영시스템" → "통운", "FIT STEP 어드민" → "FS"
+const abbr = (s) => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
+// 같은 그룹 안에서 약자가 겹치면 끝 단어의 첫 글자를 써서 구분합니다.
+function abbrs(names) {
+  const base = names.map(abbr);
+  const dup = new Set(base.filter((m, i) => base.indexOf(m) !== i));
+  return base.map((m, i) => {
+    if (!dup.has(m)) return m;
+    const w = names[i].trim().split(/\s+/);
+    return w[0][0] + w[w.length - 1][0];
+  });
+}
+
 function nafPage() {
-  const groups = NAF_GROUPS.map((g) => `<section><h2>${esc(g.title)}</h2><div class="grid">${g.items.map((it) => {
-    const ext = /^https?:\/\//.test(it.href);
-    return `<a class="btn" href="${esc(it.href)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ""}><b>${esc(it.name)}</b><span>${esc(it.desc)}</span>${ext ? '<i aria-label="새 창">↗</i>' : it.lock ? '<i aria-label="잠김">●</i>' : ""}</a>`;
-  }).join("")}</div></section>`).join("");
+  const G = NAF_GROUPS;
+  // 스크립트 없이(CSP 차단) 라디오 + 라벨로 그룹을 펼칩니다. gx = 전부 닫힘.
+  const sw = `<input type="radio" name="g" id="gx" class="sw" checked>` +
+    G.map((_, i) => `<input type="radio" name="g" id="g${i}" class="sw">`).join("");
+
+  const cards = G.map((g, i) => {
+    const lock = g.items.filter((it) => it.lock).length;
+    const ext = g.items.filter((it) => /^https?:\/\//.test(it.href)).length;
+    const stat = [`업무 ${g.items.length}개`, lock ? `잠김 ${lock}` : "", ext ? `외부 ${ext}` : ""].filter(Boolean).join(" · ");
+    const tiles = abbrs(g.items.map((it) => it.name)).map((m) => `<span class="tile">${esc(m)}</span>`).join("");
+    const items = g.items.map((it) => {
+      const e = /^https?:\/\//.test(it.href);
+      return `<a class="btn" href="${esc(it.href)}"${e ? ' target="_blank" rel="noopener noreferrer"' : ""}><b>${esc(it.name)}</b><span>${esc(it.desc)}</span>${e ? '<i aria-label="새 창">↗</i>' : it.lock ? '<i aria-label="잠김">●</i>' : ""}</a>`;
+    }).join("");
+    return `<article class="card c${i}"><label class="hit" for="g${i}" aria-label="${esc(g.title)} 열기"></label>` +
+      `<div class="chead"><h2>${esc(g.title)}</h2><label class="x" for="gx">닫기</label></div>` +
+      `<div class="prev">${tiles}</div><div class="items">${items}</div>` +
+      `<p class="stat"><span class="dot"></span>${esc(stat)}</p></article>`;
+  }).join("");
+
+  const anyPrev = G.map((_, i) => `#g${i}:checked ~ .grid .prev`).join(",");
+  const openCss = G.map((_, i) => `#g${i}:checked ~ .grid .c${i}{grid-column:1/-1;border-color:var(--accent)}
+#g${i}:checked ~ .grid .c${i} .items{display:grid}
+#g${i}:checked ~ .grid .c${i} .hit{display:none}
+#g${i}:checked ~ .grid .c${i} .x{display:block}
+#g${i}:focus-visible ~ .grid .c${i}{outline:2px solid var(--accent);outline-offset:2px}`).join("\n");
+
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><title>NAF 코퍼레이션 · 업무</title><style>${BASE_CSS}
 header{background:var(--navy);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 18px}
-.hw{max-width:960px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.hw{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:12px}
 .mark{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;letter-spacing:.02em;flex-shrink:0}
 .ht p{margin:0;font-size:10.5px;letter-spacing:.2em;font-weight:800;color:#9db9f2}.ht h1{margin:2px 0 0;font-size:18px}
 header form{margin-left:auto}header button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer}
-main{max-width:960px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:22px}
-h2{font-size:13px;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:800}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.btn{position:relative;display:flex;flex-direction:column;gap:4px;min-height:84px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .15s,transform .15s}
+main{max-width:1000px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+.hint{margin:0;font-size:12.5px;color:var(--muted)}
+.sw{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px;align-items:start}
+.card{position:relative;display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card);transition:border-color .15s}
+.card:hover{border-color:var(--accent)}
+.hit{position:absolute;inset:0;border-radius:16px;cursor:pointer;z-index:2}
+.chead{display:flex;align-items:center;gap:8px;min-height:26px}
+.chead h2{margin:0;font-size:15.5px;font-weight:800;color:var(--navy)}
+@media (prefers-color-scheme:dark){.chead h2{color:#dbe6ff}}
+.x{display:none;margin-left:auto;position:relative;z-index:3;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--muted)}
+.x:hover{border-color:var(--accent);color:var(--accent)}
+.prev{height:146px;padding:10px;border:1px solid var(--line);border-radius:12px;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:13px 13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
+.tile{width:44px;height:44px;border-radius:11px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;color:var(--muted)}
+.stat{margin:0;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:#22c55e}
+.items{display:none;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:10px;position:relative;z-index:3}
+.btn{position:relative;display:flex;flex-direction:column;gap:4px;min-height:84px;padding:16px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .15s,transform .15s}
 .btn:hover{border-color:var(--accent);transform:translateY(-1px)}.btn:active{transform:none}
 .btn b{font-size:15.5px;color:var(--navy)}@media (prefers-color-scheme:dark){.btn b{color:#dbe6ff}}
 .btn span{font-size:12.5px;color:var(--muted);line-height:1.45}
 .btn i{position:absolute;top:12px;right:14px;font-style:normal;font-size:12px;color:var(--accent)}
-footer{font-size:11.5px;color:var(--muted);text-align:center}
+${anyPrev}{display:none}
+${openCss}
+footer{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px}
 </style></head><body>
 <header><div class="hw"><div class="mark">NAF</div><div class="ht"><p>NAF CORPORATION</p><h1>업무 페이지</h1></div>
 <form method="post" action="/naf/logout"><button type="submit">로그아웃</button></form></div></header>
-<main>${groups}<footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main></body></html>`;
+<main><p class="hint">사각형을 누르면 그 안의 업무가 펼쳐집니다.</p>
+${sw}<div class="grid">${cards}</div>
+<footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main></body></html>`;
 }
 
 /* ── 요청 처리 ── */
