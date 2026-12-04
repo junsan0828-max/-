@@ -66,19 +66,14 @@ h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-h
 
 /* 신문사에서 불러온 최신 기사 */
 [hidden]{display:none!important}
-.news{display:grid;grid-template-columns:1.1fr 1fr;gap:30px;margin-top:30px;align-items:start}
-@media (max-width:700px){.news{grid-template-columns:1fr;gap:24px}}
-.news a{text-decoration:none;color:inherit;display:block;min-width:0}
-.lead img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:var(--line2)}
-.lead h3{margin-top:14px;font-size:clamp(17px,2.6vw,19.5px);font-weight:700;line-height:1.5;letter-spacing:-.015em}
-.lead p{margin-top:9px;font-size:14px;line-height:1.68;color:var(--body);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.lead .meta{display:block;margin-top:11px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.rows{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
-.rows li{border-bottom:1px solid var(--line)}
-.rows a{display:flex;gap:13px;padding:14px 0;align-items:baseline}
-.rows .d{flex:0 0 auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.rows b{font-size:14.5px;font-weight:500;color:var(--ink);line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.rows a:hover b,.lead a:hover h3{text-decoration:underline;text-underline-offset:3px}
+.news{display:grid;grid-template-columns:repeat(2,1fr);gap:30px;margin-top:30px;align-items:start}
+@media (max-width:640px){.news{grid-template-columns:1fr;gap:28px}}
+.news a{text-decoration:none;color:inherit;display:block;min-width:0;border-top:2px solid var(--ink);padding-top:16px}
+.news img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:var(--line2)}
+.news h3{margin-top:14px;font-size:clamp(17px,2.5vw,19px);font-weight:700;line-height:1.5;letter-spacing:-.015em}
+.news p{margin-top:9px;font-size:14px;line-height:1.68;color:var(--body);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.news .meta{display:block;margin-top:11px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.news a:hover h3{text-decoration:underline;text-underline-offset:3px}
 .newsmore{margin-top:22px}
 .newsmore a{font-size:14px;font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 
@@ -193,10 +188,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   <p class="eyebrow">LATEST</p>
   <h2>지금 신문에 실린 기사</h2>
   <p class="sub">피트니스경영신문에서 바로 불러온 최신 기사입니다.</p>
-  <div class="news">
-    <div class="lead" id="n-lead"></div>
-    <ul class="rows" id="n-rows"></ul>
-  </div>
+  <div class="news" id="n-list"></div>
   <p class="newsmore"><a href="https://ifk.co.kr" target="_blank" rel="noopener noreferrer">기사 더 보기 →</a></p>
 </div></section>
 
@@ -400,6 +392,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
     err.classList.remove("on");
 
     var data = {
+      kind: "subscribe",            // Apps Script가 '평생구독 신청' 탭으로 보냅니다
       name: v("name"), phone: v("phone"), email: v("email"),
       role: v("role"), center: v("center"), area: v("area"),
       agree: "동의",
@@ -480,28 +473,20 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
       var items = (d && d.items) || [];
       if (!items.length) return;
 
-      var top = items[0];
-      var a = link(top.link);
-      if (top.image) {
-        var img = new Image();
-        img.src = top.image; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
-        img.addEventListener("error", function () { if (img.parentNode) img.parentNode.removeChild(img); });
-        a.appendChild(img);
-      }
-      a.appendChild(el("h3", "", top.title));
-      if (top.summary) a.appendChild(el("p", "", top.summary));
-      var meta = [top.date, top.author].filter(Boolean).join(" · ");
-      if (meta) a.appendChild(el("span", "meta", meta));
-      document.getElementById("n-lead").appendChild(a);
-
-      var ul = document.getElementById("n-rows");
-      items.slice(1).forEach(function (it) {
-        var la = link(it.link);
-        la.appendChild(el("span", "d", (it.date || "").slice(5)));
-        la.appendChild(el("b", "", it.title));
-        var li = document.createElement("li");
-        li.appendChild(la);
-        ul.appendChild(li);
+      var box = document.getElementById("n-list");
+      items.forEach(function (it) {
+        var a = link(it.link);
+        if (it.image) {
+          var img = new Image();
+          img.src = it.image; img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+          img.addEventListener("error", function () { if (img.parentNode) img.parentNode.removeChild(img); });
+          a.appendChild(img);
+        }
+        a.appendChild(el("h3", "", it.title));
+        if (it.summary) a.appendChild(el("p", "", it.summary));
+        var meta = [it.date, it.author].filter(Boolean).join(" · ");
+        if (meta) a.appendChild(el("span", "meta", meta));
+        box.appendChild(a);
       });
 
       sec.hidden = false;

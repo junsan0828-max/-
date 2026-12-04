@@ -251,7 +251,7 @@ ${sw}<div class="grid">${cards}</div>
    부를 때마다 신문사 서버를 때리게 되므로 여기서 30분 캐시해 두고 JSON으로만 내보냅니다.
    전체 피드가 2MB 남짓이라 필요한 기사 수만 받으면 연결을 바로 끊습니다. */
 const NEWS_URL = "https://ifk.co.kr/rss/";
-const NEWS_MAX = 5;
+const NEWS_MAX = 2;
 const NEWS_TTL = 30 * 60 * 1000;  // 성공 시 다음 갱신까지
 const NEWS_RETRY = 5 * 60 * 1000; // 실패 시 재시도 간격
 let news = { items: [], nextTry: 0 };
