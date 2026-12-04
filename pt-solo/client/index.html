@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      (function () {
+        try {
+          var sw = screen.width, iw = window.innerWidth, r = document.documentElement;
+          if (sw && sw < 768 && iw > sw * 1.2) {
+            var z = iw / sw;
+            r.style.zoom = String(z);
+            r.style.setProperty("--vz", String(z));
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="theme-color" content="#1a00ff" />
     <meta name="description" content="성장하는 운동전문가 플랫폼 · PT/필라테스 회원관리 프로그램" />
     <!-- PWA -->

@@ -547,7 +547,7 @@ export default function TrainerBrandPage({ username, previewMode }: Props) {
       <section
         className="relative overflow-hidden"
         style={{
-          minHeight: "52vh",
+          minHeight: "calc(52vh / var(--vz, 1))",
           ...(bgImage
             ? { backgroundImage: `url(${bgImage})`, backgroundSize: "cover", backgroundPosition: "center right" }
             : { background: `${primaryColor}` }),

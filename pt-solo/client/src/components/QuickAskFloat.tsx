@@ -380,7 +380,7 @@ export default function QuickAskFloat({ trainerName }: { trainerName: string }) 
       {/* 패널 */}
       {open && (
         <div className="fixed bottom-36 md:bottom-20 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-          style={{ maxHeight: "min(520px, calc(100dvh - 200px))" }}>
+          style={{ maxHeight: "min(520px, calc(100dvh / var(--vz, 1) - 200px))" }}>
           {/* 헤더 */}
           <div className="flex items-center gap-2 px-4 py-3 border-b border-border shrink-0">
             <div className="w-5 h-5 rounded-md bg-teal-500/15 flex items-center justify-center">

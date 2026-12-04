@@ -191,7 +191,7 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60" onClick={handleClose} />
       <div className="relative w-full sm:w-[400px] sm:max-w-[calc(100vw-2rem)] bg-card border-t sm:border border-border sm:rounded-2xl rounded-t-3xl shadow-2xl flex flex-col"
-        style={{ maxHeight: "min(88dvh, 640px)" }}>
+        style={{ maxHeight: "min(calc(88dvh / var(--vz, 1)), 640px)" }}>
 
         {/* 헤더 */}
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border shrink-0">
