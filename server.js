@@ -1,0 +1,249 @@
+// FIT STEP 서버: dist 정적 파일 + NAF 업무 페이지 로그인
+// 정적 파일은 기존 `serve dist`와 같은 라이브러리·설정(dist/serve.json)으로 내보냅니다.
+// /naf, /admin, /motion-pro 는 로그인해야만 열립니다.
+//
+// Railway 환경변수
+//   NAF_PASSWORD        로그인 비밀번호 (10자 이상). 없으면 잠긴 페이지는 모두 닫힌 상태로 둡니다.
+//   NAF_SESSION_SECRET  (선택) 세션 서명 키. 없으면 서버가 켜질 때마다 새로 만들어 재시작 시 다시 로그인합니다.
+import http from "node:http";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
+import handler from "serve-handler";
+import compression from "compression";
+import { NAF_GROUPS } from "./naf-links.js";
+
+const PORT = parseInt(process.env.PORT || "3000", 10);
+const DIST = path.resolve("dist");
+const PROTECTED = ["/naf", "/admin", "/motion-pro"];
+const SESSION_MS = 12 * 60 * 60 * 1000;
+const MAX_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
+const GLOBAL_MAX_FAILS = 30;   // IP를 바꿔 가며 시도하는 경우 대비: 1시간에 전체 30번 틀리면 모두 15분 잠금
+
+let serveConfig = {};
+try { serveConfig = JSON.parse(fs.readFileSync(path.join(DIST, "serve.json"), "utf8")); } catch { /* 설정 없으면 기본값 */ }
+const config = { ...serveConfig, public: DIST, etag: true };
+const compress = promisify(compression());
+
+/* ── 비밀번호·세션 ── */
+const RAW_PW = process.env.NAF_PASSWORD || "";
+const PW_OK = RAW_PW.length >= 10;
+const PW_SALT = crypto.randomBytes(16);
+const PW_HASH = PW_OK ? crypto.scryptSync(RAW_PW, PW_SALT, 32) : null;
+// 비밀번호를 바꾸면 기존 세션이 모두 무효가 되도록 서명 키에 비밀번호 지문을 섞습니다
+const SECRET = crypto.createHash("sha256")
+  .update((process.env.NAF_SESSION_SECRET || crypto.randomBytes(32).toString("hex")) + "|" + crypto.createHash("sha256").update(RAW_PW).digest("hex"))
+  .digest();
+
+const sign = (data) => crypto.createHmac("sha256", SECRET).update(data).digest("base64url");
+function makeToken() {
+  const exp = String(Date.now() + SESSION_MS);
+  const nonce = crypto.randomBytes(9).toString("base64url");
+  return `${exp}.${nonce}.${sign(exp + "." + nonce)}`;
+}
+function validToken(tok) {
+  if (!PW_OK || typeof tok !== "string") return false;
+  const parts = tok.split(".");
+  if (parts.length !== 3) return false;
+  const [exp, nonce, sig] = parts;
+  const want = Buffer.from(sign(exp + "." + nonce)), got = Buffer.from(sig);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return false;
+  return Number(exp) > Date.now();
+}
+function checkPassword(input) {
+  if (!PW_OK || typeof input !== "string" || input.length > 200) return false;
+  const h = crypto.scryptSync(input, PW_SALT, 32);
+  return crypto.timingSafeEqual(h, PW_HASH);
+}
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+const isHttps = (req) => (req.headers["x-forwarded-proto"] || "").split(",")[0].trim() === "https";
+const cookieFor = (req, value, maxAgeS) =>
+  `naf_s=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeS}${isHttps(req) ? "; Secure" : ""}`;
+
+/* ── 로그인 시도 제한 ── */
+const fails = new Map();   // ip → { n, until }
+let globalFails = [];      // 최근 1시간 실패 시각
+// Railway 프록시가 실제 접속 IP를 X-Forwarded-For 맨 뒤에 붙입니다 (앞쪽은 접속자가 꾸밀 수 있음)
+const ipOf = (req) => {
+  const xf = (req.headers["x-forwarded-for"] || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return xf.length ? xf[xf.length - 1] : (req.socket.remoteAddress || "?");
+};
+function lockedFor(ip) {
+  const now = Date.now();
+  globalFails = globalFails.filter((t) => now - t < 60 * 60 * 1000);
+  if (globalFails.length >= GLOBAL_MAX_FAILS) return Math.max(0, globalFails[globalFails.length - 1] + LOCK_MS - now);
+  const f = fails.get(ip);
+  return f && f.until > now ? f.until - now : 0;
+}
+function noteFail(ip) {
+  const now = Date.now();
+  globalFails.push(now);
+  const f = fails.get(ip) || { n: 0, until: 0 };
+  f.n += 1;
+  if (f.n >= MAX_FAILS) { f.until = now + LOCK_MS; f.n = 0; }
+  fails.set(ip, f);
+  if (fails.size > 5000) for (const [k, v] of fails) if (v.until < now) fails.delete(k);
+}
+
+/* ── 경로 ── */
+function normPath(url) {
+  let p;
+  try { p = decodeURIComponent((url || "/").split("?")[0]); } catch { return null; }
+  p = path.posix.normalize("/" + p.replace(/\\/g, "/")).toLowerCase();
+  return p;
+}
+const isProtected = (p) => PROTECTED.some((x) => p === x || p.startsWith(x + "/"));
+const safeNext = (n) => {
+  const p = typeof n === "string" ? normPath(n) : null;
+  return p && isProtected(p) && !p.startsWith("/naf/log") ? p : "/naf";
+};
+
+const SEC_HEADERS = {
+  "Cache-Control": "no-store",
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex, nofollow",
+  "Referrer-Policy": "no-referrer",
+};
+const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+function send(res, status, html, extra = {}) {
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": PAGE_CSP, ...SEC_HEADERS, ...extra });
+  res.end(html);
+}
+function redirect(res, to, extra = {}) {
+  res.writeHead(303, { Location: to, ...SEC_HEADERS, ...extra });
+  res.end();
+}
+function readBody(req, limit = 2048) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on("data", (c) => { size += c.length; if (size > limit) { req.removeAllListeners("data"); req.resume(); reject(new Error("too large")); } else chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ── 화면 ── */
+const BASE_CSS = `
+:root{--navy:#0b1f44;--navy2:#132d5e;--ink:#0f172a;--muted:#5b6b86;--line:#dbe3f0;--bg:#f3f6fb;--card:#fff;--accent:#3b6fd8}
+@media (prefers-color-scheme:dark){:root{--ink:#e7edf7;--muted:#9fb0cc;--line:#24365c;--bg:#08142c;--card:#0f2147;--accent:#7ea6ff}}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit}`;
+
+function loginPage({ error = "", next = "/naf", lockedMin = 0, setup = false } = {}) {
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>NAF 코퍼레이션 · 로그인</title><style>${BASE_CSS}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:linear-gradient(160deg,var(--navy) 0%,var(--navy2) 100%)}
+.box{width:100%;max-width:360px;background:var(--card);border-radius:18px;padding:28px 22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.brand{font-size:11px;letter-spacing:.2em;font-weight:800;color:var(--accent);margin:0 0 6px}
+h1{font-size:21px;margin:0 0 4px}p.sub{font-size:13px;color:var(--muted);margin:0 0 20px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+input{width:100%;padding:14px;border-radius:11px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+button{margin-top:14px;width:100%;padding:14px;border:0;border-radius:11px;background:var(--navy);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+@media (prefers-color-scheme:dark){button{background:var(--accent);color:#08142c}}
+.err{background:#fef2f2;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:13px;margin:0 0 14px;line-height:1.5}
+</style></head><body><main class="box">
+<p class="brand">NAF CORPORATION</p><h1>업무 페이지</h1><p class="sub">관리자 전용입니다.</p>
+${setup ? `<p class="err">비밀번호가 아직 설정되지 않아 잠겨 있습니다. Railway 환경변수 <b>NAF_PASSWORD</b>(10자 이상)를 설정해 주세요.</p>`
+    : lockedMin ? `<p class="err">로그인을 너무 많이 실패했습니다. ${lockedMin}분 뒤 다시 시도해 주세요.</p>`
+    : error ? `<p class="err">${esc(error)}</p>` : ""}
+${setup ? "" : `<form method="post" action="/naf/login" autocomplete="on">
+<input type="hidden" name="next" value="${esc(next)}">
+<label for="pw">비밀번호</label><input id="pw" name="password" type="password" autocomplete="current-password" required autofocus${lockedMin ? " disabled" : ""}>
+<button type="submit"${lockedMin ? " disabled" : ""}>로그인</button></form>`}
+</main></body></html>`;
+}
+
+function nafPage() {
+  const groups = NAF_GROUPS.map((g) => `<section><h2>${esc(g.title)}</h2><div class="grid">${g.items.map((it) => {
+    const ext = /^https?:\/\//.test(it.href);
+    return `<a class="btn" href="${esc(it.href)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ""}><b>${esc(it.name)}</b><span>${esc(it.desc)}</span>${ext ? '<i aria-label="새 창">↗</i>' : it.lock ? '<i aria-label="잠김">●</i>' : ""}</a>`;
+  }).join("")}</div></section>`).join("");
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>NAF 코퍼레이션 · 업무</title><style>${BASE_CSS}
+header{background:var(--navy);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 18px}
+.hw{max-width:960px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.mark{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;letter-spacing:.02em;flex-shrink:0}
+.ht p{margin:0;font-size:10.5px;letter-spacing:.2em;font-weight:800;color:#9db9f2}.ht h1{margin:2px 0 0;font-size:18px}
+header form{margin-left:auto}header button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer}
+main{max-width:960px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:22px}
+h2{font-size:13px;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.btn{position:relative;display:flex;flex-direction:column;gap:4px;min-height:84px;padding:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .15s,transform .15s}
+.btn:hover{border-color:var(--accent);transform:translateY(-1px)}.btn:active{transform:none}
+.btn b{font-size:15.5px;color:var(--navy)}@media (prefers-color-scheme:dark){.btn b{color:#dbe6ff}}
+.btn span{font-size:12.5px;color:var(--muted);line-height:1.45}
+.btn i{position:absolute;top:12px;right:14px;font-style:normal;font-size:12px;color:var(--accent)}
+footer{font-size:11.5px;color:var(--muted);text-align:center}
+</style></head><body>
+<header><div class="hw"><div class="mark">NAF</div><div class="ht"><p>NAF CORPORATION</p><h1>업무 페이지</h1></div>
+<form method="post" action="/naf/logout"><button type="submit">로그아웃</button></form></div></header>
+<main>${groups}<footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main></body></html>`;
+}
+
+/* ── 요청 처리 ── */
+async function route(req, res) {
+  const p = normPath(req.url);
+  if (p === null) { res.writeHead(400); res.end(); return; }
+
+  if (p === "/naf/login") {
+    const ip = ipOf(req);
+    if (!PW_OK) return send(res, 503, loginPage({ setup: true }));
+    if (req.method === "POST") {
+      const wait = lockedFor(ip);
+      if (wait) return send(res, 429, loginPage({ lockedMin: Math.ceil(wait / 60000) }));
+      let body = "";
+      try { body = await readBody(req); } catch { return send(res, 413, loginPage({ error: "요청이 너무 큽니다." })); }
+      const form = new URLSearchParams(body);
+      const next = safeNext(form.get("next"));
+      if (checkPassword(form.get("password") || "")) {
+        fails.delete(ip);
+        return redirect(res, next, { "Set-Cookie": cookieFor(req, makeToken(), SESSION_MS / 1000) });
+      }
+      noteFail(ip);
+      const w2 = lockedFor(ip);
+      return send(res, w2 ? 429 : 401, w2 ? loginPage({ lockedMin: Math.ceil(w2 / 60000) }) : loginPage({ error: "비밀번호가 맞지 않습니다.", next }));
+    }
+    const next = safeNext(new URL(req.url, "http://x").searchParams.get("next"));
+    if (validToken(cookies(req).naf_s)) return redirect(res, next);
+    const wait = lockedFor(ip);
+    return send(res, 200, loginPage({ next, lockedMin: wait ? Math.ceil(wait / 60000) : 0 }));
+  }
+  if (p === "/naf/logout") {
+    if (req.method !== "POST") { res.writeHead(405, { Allow: "POST", ...SEC_HEADERS }); res.end(); return; }
+    return redirect(res, "/naf/login", { "Set-Cookie": cookieFor(req, "", 0) });
+  }
+
+  if (isProtected(p)) {
+    if (!validToken(cookies(req).naf_s)) {
+      if (!PW_OK) return send(res, 503, loginPage({ setup: true }));
+      return redirect(res, "/naf/login?next=" + encodeURIComponent(p));
+    }
+    if (p === "/naf" || p === "/naf/") return send(res, 200, nafPage());
+    if (p.startsWith("/naf/")) { res.writeHead(404, SEC_HEADERS); res.end(); return; }
+    for (const [k, v] of Object.entries(SEC_HEADERS)) res.setHeader(k, v);
+  }
+
+  await compress(req, res);
+  await handler(req, res, config);
+}
+
+http.createServer((req, res) => {
+  route(req, res).catch((e) => {
+    console.error(e);
+    if (!res.headersSent) { res.writeHead(500); }
+    res.end();
+  });
+}).listen(PORT, () => {
+  console.log(`FIT STEP server on :${PORT} · NAF 로그인 ${PW_OK ? "켜짐" : "비밀번호 미설정 → 잠긴 페이지 닫힘"}`);
+});
