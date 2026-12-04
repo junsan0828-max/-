@@ -6,6 +6,7 @@
 //   NAF_PASSWORD        로그인 비밀번호 (10자 이상). 없으면 잠긴 페이지는 모두 닫힌 상태로 둡니다.
 //   NAF_SESSION_SECRET  (선택) 세션 서명 키. 없으면 서버가 켜질 때마다 새로 만들어 재시작 시 다시 로그인합니다.
 import http from "node:http";
+import https from "node:https";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -245,10 +246,124 @@ ${sw}<div class="grid">${cards}</div>
 <footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main></body></html>`;
 }
 
+/* ── 피트니스경영신문 최신 기사 ──
+   /subscribe 랜딩페이지에 띄울 기사 목록입니다. 브라우저에서 직접 부르면 CORS에 막히고,
+   부를 때마다 신문사 서버를 때리게 되므로 여기서 30분 캐시해 두고 JSON으로만 내보냅니다.
+   전체 피드가 2MB 남짓이라 필요한 기사 수만 받으면 연결을 바로 끊습니다. */
+const NEWS_URL = "https://ifk.co.kr/rss/";
+const NEWS_MAX = 5;
+const NEWS_TTL = 30 * 60 * 1000;  // 성공 시 다음 갱신까지
+const NEWS_RETRY = 5 * 60 * 1000; // 실패 시 재시도 간격
+let news = { items: [], nextTry: 0 };
+let newsJob = null;
+
+function fetchFeed(url, hop = 0) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, {
+      headers: { "User-Agent": "FitnessNewsLanding/1.0", Accept: "application/rss+xml, text/xml" },
+      timeout: 10000,
+    }, (res) => {
+      const loc = res.headers.location;
+      if (res.statusCode >= 300 && res.statusCode < 400 && loc && hop < 2) {
+        res.resume();
+        const next = new URL(loc, url);
+        if (next.protocol !== "https:") return reject(new Error("insecure redirect"));
+        return resolve(fetchFeed(next.href, hop + 1));
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error("status " + res.statusCode)); }
+      let buf = "", stopped = false;
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        if (stopped) return;
+        buf += c;
+        // 필요한 개수를 다 받았으면 나머지는 받지 않습니다.
+        if (buf.split("</item>").length > NEWS_MAX + 1 || buf.length > 1500000) {
+          stopped = true; resolve(buf); req.destroy();
+        }
+      });
+      res.on("end", () => { if (!stopped) resolve(buf); });
+    });
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject); // 위에서 resolve한 뒤의 destroy는 무시됩니다.
+  });
+}
+
+function unent(s) {
+  return s
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;|&ldquo;|&rdquo;/g, '"').replace(/&apos;|&lsquo;|&rsquo;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d{1,6});/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/\s+/g, " ").trim();
+}
+
+function parseFeed(xml) {
+  const out = [];
+  for (const block of xml.split("<item>").slice(1)) {
+    const b = block.split("</item>")[0];
+    const pick = (t) => {
+      const m = b.match(new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">"));
+      return m ? unent(m[1].replace(/<!\[CDATA\[/g, "").replace(/\]\]>/g, "")) : "";
+    };
+    const link = pick("link");
+    const image = pick("image");
+    if (!/^https:\/\/ifk\.co\.kr\//.test(link)) continue;
+    const d = new Date(pick("pubDate"));
+    out.push({
+      title: pick("title").slice(0, 140),
+      link,
+      image: /^https:\/\/ifk\.co\.kr\//.test(image) ? image : "",
+      // 기자 이름만 남기고 이메일은 버립니다.
+      author: pick("author").replace(/\S+@\S+/g, "").trim().slice(0, 20),
+      date: isNaN(d) ? "" : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`,
+      summary: pick("description").replace(/<[^>]*>/g, " ").replace(/^이미지=\S+\s*/, "").replace(/\s+/g, " ").trim().slice(0, 160),
+    });
+    if (out.length >= NEWS_MAX) break;
+  }
+  return out;
+}
+
+function refreshNews() {
+  if (!newsJob) {
+    newsJob = fetchFeed(NEWS_URL)
+      .then(parseFeed)
+      .then((items) => {
+        news = items.length
+          ? { items, nextTry: Date.now() + NEWS_TTL }
+          : { items: news.items, nextTry: Date.now() + NEWS_RETRY };
+      })
+      .catch(() => { news = { items: news.items, nextTry: Date.now() + NEWS_RETRY }; })
+      .then(() => { newsJob = null; return news.items; });
+  }
+  return newsJob;
+}
+
+// 캐시가 있으면 묵었더라도 바로 주고 뒤에서 갱신합니다. 아예 없을 때만 기다립니다.
+function getNews() {
+  if (Date.now() < news.nextTry) return Promise.resolve(news.items);
+  const job = refreshNews();
+  return news.items.length ? Promise.resolve(news.items) : job;
+}
+
 /* ── 요청 처리 ── */
 async function route(req, res) {
   const p = normPath(req.url);
   if (p === null) { res.writeHead(400); res.end(); return; }
+
+  if (p === "/api/ifk-news") {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { Allow: "GET", ...SEC_HEADERS }); res.end(); return;
+    }
+    let items = [];
+    try { items = await getNews(); } catch { items = []; }
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=600",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.end(req.method === "HEAD" ? undefined : JSON.stringify({ items }));
+    return;
+  }
 
   if (p === "/naf/login") {
     const ip = ipOf(req);
