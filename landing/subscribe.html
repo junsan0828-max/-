@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>피트니스경영신문 무료 평생구독 신청</title>
-<meta name="description" content="헬스장·필라테스 운영자를 위한 업계 신문, 피트니스경영신문을 평생 무료로 보세요. 이름·연락처·이메일만 남기면 계정을 만들어 드립니다.">
+<meta name="description" content="매주 월요일 체육시설·소상공인 지원사업 요약 메일, 주간 업계 브리핑, 제휴사 할인, 자료실·구인·시설매매 커뮤니티까지. 피트니스경영신문을 평생 무료로 구독하세요.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="피트니스경영신문 무료 평생구독 신청">
-<meta property="og:description" content="정책·법규, 환불 분쟁, 경영 트렌드. 현장에서 바로 쓰이는 업계 소식을 평생 무료로 받아보세요.">
+<meta property="og:description" content="매주 월요일 지원사업 요약 메일 + 주간 업계 브리핑 + 제휴사 할인 + 자료실·구인·시설매매 커뮤니티. 구독료 평생 0원.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap">
@@ -71,10 +71,12 @@ h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-h
 .quote span{display:block;margin-top:9px;font-family:"Noto Sans KR",sans-serif;font-size:12.5px;font-weight:400;color:var(--muted)}
 
 /* 받는 것 목록 */
-.menu{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(246px,1fr));gap:11px}
-.menu li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
-.menu b{display:block;color:var(--ink);font-size:15px;font-weight:700}
-.menu span{display:block;margin-top:4px;font-size:13.5px;color:var(--muted);line-height:1.6}
+.perks{list-style:none;padding:0;margin:30px 0 0;display:grid;gap:11px}
+.perks li{display:flex;gap:17px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;min-width:0}
+.perks li > div{min-width:0}
+.perks .n{font-family:"Noto Serif KR",serif;font-size:18px;font-weight:900;color:var(--red);flex:0 0 auto;line-height:1.55}
+.perks b{display:block;color:var(--ink);font-size:16.5px;font-weight:700;line-height:1.55;letter-spacing:-.01em}
+.perks .d{display:block;margin-top:7px;font-size:14px;color:var(--body);line-height:1.7}
 
 /* 무료 이유 */
 .why{background:var(--card)}
@@ -143,9 +145,10 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 
 <div class="hero" id="top"><div class="wrap">
   <span class="tag">구독료 평생 0원 · 인원 제한 없음</span>
-  <h1>헬스장·필라테스 운영자를 위한 업계 신문,<br>평생 무료로 보세요.</h1>
-  <p class="lead">정책과 법규, 환불·폐업 분쟁, 회원 관리와 매출 흐름. 현장에서 바로 쓰이는 소식만 모아 전합니다.
-  신청하시면 <b>저희가 계정을 직접 만들어</b> 이메일로 보내 드립니다.</p>
+  <h1>매주 월요일, 지금 신청할 수 있는<br>지원사업을 메일로 보내 드립니다.</h1>
+  <p class="lead">헬스장·필라테스 운영자를 위한 업계 신문 <b>피트니스경영신문</b>입니다.
+  체육시설·소상공인 지원사업 요약과 주간 업계 브리핑, 제휴사 할인, 자료실·구인·시설매매 커뮤니티까지
+  <b>구독료 없이 평생</b> 쓰실 수 있습니다. 신청하시면 저희가 계정을 직접 만들어 이메일로 보내 드립니다.</p>
   <a class="cta" href="#apply">무료 구독 신청하기 →</a>
   <p class="fine">이름 · 연락처 · 이메일만 받습니다 · 결제 수단을 묻지 않습니다</p>
 </div></div>
@@ -157,6 +160,11 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 
   <div class="cards">
     <article>
+      <p class="kicker">지원사업</p>
+      <h3>몰라서 못 받습니다</h3>
+      <p>체육시설·소상공인 지원사업은 공고가 여기저기 흩어져 있고 신청 기간도 짧습니다. 끝난 뒤에 알게 되는 일이 대부분입니다.</p>
+    </article>
+    <article>
       <p class="kicker">정책 · 법규</p>
       <h3>모르면 과태료로 돌아옵니다</h3>
       <p>선불금 환급보증, 할부거래법, 체육시설법 개정. 시행일이 지나야 알게 되는 규정들을 미리 짚어 드립니다.</p>
@@ -165,11 +173,6 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
       <p class="kicker">분쟁 · 환불</p>
       <h3>계약서 문구 하나가 가릅니다</h3>
       <p>실제 환불·해지 분쟁이 어떻게 결론 났는지, 어떤 조항이 문제가 됐는지. 남의 사례가 내 계약서를 고칩니다.</p>
-    </article>
-    <article>
-      <p class="kicker">경영 · 트렌드</p>
-      <h3>옆 센터는 어떻게 하고 있나</h3>
-      <p>재등록률을 올린 방법, 새로 들어오는 장비와 프로그램, 업계 투자와 폐업 동향을 기사로 정리합니다.</p>
     </article>
   </div>
 
@@ -180,17 +183,27 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 </div></section>
 
 <section><div class="wrap">
-  <p class="eyebrow">WHAT</p>
-  <h2>구독하면 이런 지면을 봅니다</h2>
-  <p class="sub">별도 앱을 설치할 필요 없이, 계정으로 로그인하면 전체 지면이 열립니다.</p>
-  <ul class="menu">
-    <li><b>피트니스뉴스</b><span>업계에서 지금 일어나는 일</span></li>
-    <li><b>피트니스정보</b><span>운영·세무·노무 실무 정보</span></li>
-    <li><b>전문가 칼럼</b><span>현장 경영자와 전문가의 시각</span></li>
-    <li><b>핫이슈</b><span>논쟁이 되는 사안을 깊게</span></li>
-    <li><b>보도자료</b><span>브랜드·장비·교육 소식</span></li>
-    <li><b>커뮤니티</b><span>같은 고민을 하는 운영자들</span></li>
-  </ul>
+  <p class="eyebrow">BENEFIT</p>
+  <h2>구독하면 받는 것 네 가지</h2>
+  <p class="sub">계정이 만들어지면 아래 네 가지를 기간 제한 없이 쓰실 수 있습니다.</p>
+  <ol class="perks">
+    <li><span class="n">01</span><div>
+      <b>매주 월요일, 체육시설·소상공인 지원사업 요약 메일</b>
+      <span class="d">그 주에 신청할 수 있는 지원사업만 추려 한 장으로 정리해 보내 드립니다. 공고 사이트를 찾아다니지 않아도 됩니다.</span>
+    </div></li>
+    <li><span class="n">02</span><div>
+      <b>주간 업계 핵심 뉴스 · 정책 브리핑 뉴스레터</b>
+      <span class="d">한 주 동안 업계에서 일어난 일과 바뀐 정책을 요약해 드립니다. 기사를 일일이 찾아 읽지 않아도 흐름이 잡힙니다.</span>
+    </div></li>
+    <li><span class="n">03</span><div>
+      <b>도매몰 할인 등 제휴사 혜택 우선 안내</b>
+      <span class="d">장비·용품 도매몰 할인을 비롯한 제휴 혜택을 구독자에게 먼저 알려 드립니다.</span>
+    </div></li>
+    <li><span class="n">04</span><div>
+      <b>지원사업 · 자료실 및 구인 · 시설매매 커뮤니티 이용</b>
+      <span class="d">지난 지원사업 공고와 운영 자료를 모아 둔 자료실, 그리고 구인과 시설 매매 게시판을 쓰실 수 있습니다.</span>
+    </div></li>
+  </ol>
 </div></section>
 
 <section class="why"><div class="wrap">
@@ -270,7 +283,8 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
     <ul class="steps">
       <li><i>1</i><span>영업일 기준 1~2일 안에 계정을 만듭니다.</span></li>
       <li><i>2</i><span>아이디와 첫 비밀번호를 이메일로 보내 드립니다.</span></li>
-      <li><i>3</i><span>로그인 후 비밀번호를 바꾸시면 바로 전체 지면을 보실 수 있습니다.</span></li>
+      <li><i>3</i><span>로그인 후 비밀번호를 바꾸시면 커뮤니티와 자료실이 열립니다.</span></li>
+      <li><i>4</i><span>다음 월요일부터 지원사업 요약 메일이 발송됩니다.</span></li>
     </ul>
     <p style="margin-top:16px;color:var(--muted);font-size:13.5px">메일이 보이지 않으면 스팸함을 확인해 주세요. 그래도 없으면 010-7559-3111로 연락 주시면 바로 확인해 드립니다.</p>
   </div>
@@ -295,6 +309,10 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
       <p>네, 구독료는 없습니다. 광고로 운영되는 신문이라 읽는 분께 비용을 청구하지 않습니다. 신청하실 때 결제 수단을 받지 않는 이유이기도 합니다.</p></details>
     <details><summary>계정은 언제 만들어지나요?</summary>
       <p>영업일 기준 1~2일 안에 만들어 적어 주신 이메일로 아이디와 첫 비밀번호를 보내 드립니다. 로그인 후 비밀번호를 바꿔서 쓰시면 됩니다.</p></details>
+    <details><summary>메일은 얼마나 자주 오나요?</summary>
+      <p>매주 월요일에 지원사업 요약 메일이, 그 주의 업계 뉴스·정책 브리핑 뉴스레터가 함께 갑니다. 그 외에 불필요한 메일은 보내지 않으며, 수신 거부는 메일 하단에서 언제든 가능합니다.</p></details>
+    <details><summary>지원사업 메일에는 어떤 내용이 담기나요?</summary>
+      <p>체육시설·소상공인 대상 지원사업 중 그 주에 신청할 수 있는 것만 추려, 지원 내용과 대상, 신청 기간과 접수처를 한 장으로 정리해 보내 드립니다.</p></details>
     <details><summary>광고 전화나 문자가 오나요?</summary>
       <p>구독 안내 외의 영업 전화는 드리지 않습니다. 광고·행사 소식은 선택 항목에 동의하신 분께만 보내 드리고, 동의는 언제든 철회하실 수 있습니다.</p></details>
     <details><summary>센터 직원이나 창업 준비 중인 사람도 신청할 수 있나요?</summary>
