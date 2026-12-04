@@ -83,6 +83,17 @@ const DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbzj_BXjn1g0in
   console.log("✓ dist/academy/page.htm");
 }
 
+// 피트니스경영신문 무료 평생구독 신청 랜딩페이지. 핏스텝과는 별개 서비스라 신청 시트도 따로 씁니다.
+// 주소가 없으면 폼이 문자·카카오톡 안내로 대신 넘어갑니다.
+{
+  const outDir = path.join(distDir, "subscribe");
+  if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
+  const landing = fs.readFileSync(path.resolve("landing/subscribe.html"), "utf8")
+    .split('"__SUB_SHEET_URL__"').join(JSON.stringify(process.env.SUBSCRIBE_SHEET_URL || ""));
+  fs.writeFileSync(path.join(outDir, "page.htm"), landing);
+  console.log("✓ dist/subscribe/page.htm");
+}
+
 // serve.json
 //
 // 라우트별 rewrite를 두지 않습니다. serve가 /motion 요청에 dist/motion/index.html을
@@ -99,6 +110,8 @@ const serveConfig = {
   rewrites: [
     { source: "/academy",  destination: "/index.html" },
     { source: "/academy/", destination: "/index.html" },
+    { source: "/subscribe",  destination: "/index.html" },
+    { source: "/subscribe/", destination: "/index.html" },
   ],
   directoryListing: false,
 };

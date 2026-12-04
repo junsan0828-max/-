@@ -12,8 +12,15 @@ import MotionCheck from "./pages/MotionCheck";
 
 const path   = window.location.pathname;
 
-if (path === "/academy" || path === "/academy/") {
-  fetch("/academy/page.htm", { cache: "no-cache" })
+// 정적 랜딩페이지는 dist/<이름>/page.htm 으로 빌드돼 있어 그대로 받아서 그립니다.
+const LANDING: Record<string, string> = {
+  "/academy": "/academy/page.htm",
+  "/subscribe": "/subscribe/page.htm",
+};
+const landing = LANDING[path.replace(/\/$/, "") || "/"];
+
+if (landing) {
+  fetch(landing, { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.text(); })
     .then((html) => { document.open(); document.write(html); document.close(); })
     .catch(() => { document.body.textContent = "페이지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."; });

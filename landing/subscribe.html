@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>피트니스경영신문 무료 평생구독 신청</title>
+<meta name="description" content="헬스장·필라테스 운영자를 위한 업계 신문, 피트니스경영신문을 평생 무료로 보세요. 이름·연락처·이메일만 남기면 계정을 만들어 드립니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="피트니스경영신문 무료 평생구독 신청">
+<meta property="og:description" content="정책·법규, 환불 분쟁, 경영 트렌드. 현장에서 바로 쓰이는 업계 소식을 평생 무료로 받아보세요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap">
+<style>
+:root{
+  --ink:#14161a; --body:#3d434d; --muted:#767d89; --line:#e1e4ea; --line2:#eef0f4;
+  --bg:#fbfbfc; --card:#fff; --red:#c0392b; --red-soft:#fdf1ef; --navy:#16263f;
+  --ok:#157347;
+}
+@media (prefers-color-scheme:dark){:root{
+  --ink:#f0f2f6; --body:#c3c9d4; --muted:#8e96a4; --line:#2b313c; --line2:#232832;
+  --bg:#101319; --card:#171b23; --red:#ff7a68; --red-soft:#2a1a18; --navy:#cfd9ea;
+  --ok:#5ec98a; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--body);font-family:"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:16px;line-height:1.72;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:"Noto Serif KR","Noto Sans KR",serif;color:var(--ink);text-wrap:balance;margin:0}
+p{margin:0}
+a{color:inherit}
+img{max-width:100%}
+.wrap{max-width:860px;margin:0 auto;padding-left:20px;padding-right:20px}
+
+/* 상단 바 */
+.top{border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:20}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-block:13px}
+.logo{font-family:"Noto Serif KR",serif;font-weight:900;font-size:18px;color:var(--ink);letter-spacing:-.02em;text-decoration:none}
+.logo small{display:block;font-family:"Noto Sans KR",sans-serif;font-size:9.5px;font-weight:700;letter-spacing:.22em;color:var(--muted);margin-top:1px}
+.top .go{margin-left:auto;background:var(--red);color:#fff;text-decoration:none;font-size:13.5px;font-weight:700;padding:9px 15px;border-radius:7px;white-space:nowrap}
+@media (prefers-color-scheme:dark){.top .go{color:#1a0f0d}}
+
+/* 히어로 */
+.hero{border-bottom:1px solid var(--line);background:var(--card)}
+.hero .wrap{padding-block:54px 46px}
+.tag{display:inline-block;background:var(--red-soft);color:var(--red);font-size:12px;font-weight:700;letter-spacing:.04em;padding:6px 12px;border-radius:100px;margin-bottom:20px}
+h1{font-size:clamp(29px,6.4vw,46px);line-height:1.3;font-weight:900;letter-spacing:-.025em}
+.lead{margin-top:20px;font-size:clamp(15.5px,2.3vw,17.5px);max-width:38em}
+.lead b{color:var(--ink);font-weight:700}
+.cta{display:inline-flex;align-items:center;gap:9px;margin-top:28px;background:var(--red);color:#fff;text-decoration:none;font-size:17px;font-weight:700;padding:16px 30px;border-radius:9px;border:0;cursor:pointer;font-family:inherit}
+@media (prefers-color-scheme:dark){.cta{color:#1a0f0d}}
+.cta:hover{filter:brightness(1.07)}
+.fine{margin-top:13px;font-size:13px;color:var(--muted)}
+
+/* 섹션 */
+section{border-bottom:1px solid var(--line)}
+section .wrap{padding-block:48px}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.17em;color:var(--red);margin-bottom:11px}
+h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-height:1.4}
+.sub{margin-top:13px;max-width:40em}
+
+/* 기사 톤 카드 */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:1px;margin-top:30px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cards article{background:var(--card);padding:22px 20px;min-width:0}
+.cards h3{font-size:16.5px;font-weight:700;line-height:1.5;letter-spacing:-.01em}
+.cards p{margin-top:9px;font-size:14px;line-height:1.68;color:var(--body)}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--red);margin-bottom:8px}
+
+/* 실제 지면 예시 */
+.quote{margin-top:28px;border-left:3px solid var(--red);padding:4px 0 4px 18px}
+.quote p{font-family:"Noto Serif KR",serif;font-weight:700;font-size:clamp(16px,2.6vw,19px);line-height:1.6;color:var(--ink)}
+.quote span{display:block;margin-top:9px;font-family:"Noto Sans KR",sans-serif;font-size:12.5px;font-weight:400;color:var(--muted)}
+
+/* 받는 것 목록 */
+.menu{list-style:none;padding:0;margin:28px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(246px,1fr));gap:11px}
+.menu li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.menu b{display:block;color:var(--ink);font-size:15px;font-weight:700}
+.menu span{display:block;margin-top:4px;font-size:13.5px;color:var(--muted);line-height:1.6}
+
+/* 무료 이유 */
+.why{background:var(--card)}
+.why .box{margin-top:26px;border:1px solid var(--line);border-radius:12px;padding:24px 22px}
+.why .box p + p{margin-top:13px}
+.why .box b{color:var(--ink)}
+
+/* 폼 */
+.apply{background:var(--card);scroll-margin-top:62px}
+form{margin-top:28px;display:grid;gap:17px}
+.row{display:grid;gap:17px;grid-template-columns:1fr 1fr}
+@media (max-width:560px){.row{grid-template-columns:1fr}}
+.f{display:flex;flex-direction:column;gap:7px;min-width:0}
+.f label{font-size:13.5px;font-weight:700;color:var(--ink)}
+.f label i{font-style:normal;color:var(--red);margin-left:3px}
+.f label em{font-style:normal;font-weight:400;color:var(--muted);margin-left:5px;font-size:12.5px}
+input,select{font:inherit;font-size:15.5px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:13px 14px;width:100%;min-width:0}
+input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px;border-color:transparent}
+input.bad,select.bad{border-color:var(--red);background:var(--red-soft)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.6}
+.agree input{width:19px;height:19px;flex:0 0 19px;margin:2px 0 0;padding:0;accent-color:var(--red)}
+.agree span b{color:var(--ink)}
+.agree span small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.err{display:none;background:var(--red-soft);color:var(--red);font-size:13.5px;font-weight:700;border-radius:9px;padding:12px 14px}
+.err.on{display:block}
+form .cta{margin-top:4px;width:100%;justify-content:center}
+.formnote{font-size:12.5px;color:var(--muted);text-align:center}
+
+/* 결과 */
+.done{display:none;border:1px solid var(--line);border-radius:12px;padding:26px 22px;margin-top:28px}
+.done.on{display:block}
+.done h3{font-size:19px;font-weight:900}
+.done p{margin-top:11px;font-size:14.5px}
+.done .steps{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:9px}
+.done .steps li{display:flex;gap:10px;font-size:14px}
+.done .steps i{font-style:normal;color:var(--red);font-weight:700;flex:0 0 auto}
+#done{border-color:var(--ok)}
+#done h3{color:var(--ok)}
+pre.copy{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:14px;font-size:13px;font-family:inherit;margin:14px 0 0;color:var(--body)}
+.btns{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.btns a,.btns button{font:inherit;font-size:14px;font-weight:700;text-decoration:none;padding:11px 17px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+
+/* FAQ */
+details{border-bottom:1px solid var(--line2);padding:4px 0}
+details summary{cursor:pointer;list-style:none;padding:15px 30px 15px 0;font-weight:700;color:var(--ink);font-size:15.5px;position:relative;line-height:1.6}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";position:absolute;right:4px;top:13px;font-size:20px;font-weight:400;color:var(--muted)}
+details[open] summary::after{content:"−"}
+details p{padding:0 0 17px;font-size:14.5px;max-width:42em}
+.faq .wrap > div{margin-top:22px;border-top:1px solid var(--line2)}
+
+footer{background:var(--card)}
+footer .wrap{padding-block:34px;font-size:13px;color:var(--muted)}
+footer b{color:var(--ink);font-family:"Noto Serif KR",serif;font-size:15px;display:block;margin-bottom:9px}
+footer p + p{margin-top:6px}
+footer a{color:var(--red);font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="wrap">
+  <a class="logo" href="#top">피트니스경영신문<small>FITNESS BUSINESS NEWS</small></a>
+  <a class="go" href="#apply">무료 구독 신청</a>
+</div></div>
+
+<div class="hero" id="top"><div class="wrap">
+  <span class="tag">구독료 평생 0원 · 인원 제한 없음</span>
+  <h1>헬스장·필라테스 운영자를 위한 업계 신문,<br>평생 무료로 보세요.</h1>
+  <p class="lead">정책과 법규, 환불·폐업 분쟁, 회원 관리와 매출 흐름. 현장에서 바로 쓰이는 소식만 모아 전합니다.
+  신청하시면 <b>저희가 계정을 직접 만들어</b> 이메일로 보내 드립니다.</p>
+  <a class="cta" href="#apply">무료 구독 신청하기 →</a>
+  <p class="fine">이름 · 연락처 · 이메일만 받습니다 · 결제 수단을 묻지 않습니다</p>
+</div></div>
+
+<section><div class="wrap">
+  <p class="eyebrow">WHY</p>
+  <h2>운영자가 가장 늦게 아는 소식들</h2>
+  <p class="sub">법이 바뀌고, 분쟁 기준이 생기고, 옆 센터가 먼저 움직입니다. 대부분은 회원이 먼저 알고 찾아온 뒤에야 알게 됩니다.</p>
+
+  <div class="cards">
+    <article>
+      <p class="kicker">정책 · 법규</p>
+      <h3>모르면 과태료로 돌아옵니다</h3>
+      <p>선불금 환급보증, 할부거래법, 체육시설법 개정. 시행일이 지나야 알게 되는 규정들을 미리 짚어 드립니다.</p>
+    </article>
+    <article>
+      <p class="kicker">분쟁 · 환불</p>
+      <h3>계약서 문구 하나가 가릅니다</h3>
+      <p>실제 환불·해지 분쟁이 어떻게 결론 났는지, 어떤 조항이 문제가 됐는지. 남의 사례가 내 계약서를 고칩니다.</p>
+    </article>
+    <article>
+      <p class="kicker">경영 · 트렌드</p>
+      <h3>옆 센터는 어떻게 하고 있나</h3>
+      <p>재등록률을 올린 방법, 새로 들어오는 장비와 프로그램, 업계 투자와 폐업 동향을 기사로 정리합니다.</p>
+    </article>
+  </div>
+
+  <div class="quote">
+    <p>“헬스장 회원이 가장 원하는 보호장치”… ‘폐업 뒤 개입’보다 ‘선불금 환급보증’</p>
+    <span>— 피트니스경영신문에 실린 기사 중 하나입니다.</span>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <p class="eyebrow">WHAT</p>
+  <h2>구독하면 이런 지면을 봅니다</h2>
+  <p class="sub">별도 앱을 설치할 필요 없이, 계정으로 로그인하면 전체 지면이 열립니다.</p>
+  <ul class="menu">
+    <li><b>피트니스뉴스</b><span>업계에서 지금 일어나는 일</span></li>
+    <li><b>피트니스정보</b><span>운영·세무·노무 실무 정보</span></li>
+    <li><b>전문가 칼럼</b><span>현장 경영자와 전문가의 시각</span></li>
+    <li><b>핫이슈</b><span>논쟁이 되는 사안을 깊게</span></li>
+    <li><b>보도자료</b><span>브랜드·장비·교육 소식</span></li>
+    <li><b>커뮤니티</b><span>같은 고민을 하는 운영자들</span></li>
+  </ul>
+</div></section>
+
+<section class="why"><div class="wrap">
+  <p class="eyebrow">FREE</p>
+  <h2>왜 무료인가요</h2>
+  <div class="box">
+    <p>피트니스경영신문은 <b>구독료가 아니라 광고로 운영되는 신문</b>입니다. 그래서 읽는 분께 돈을 받지 않습니다.</p>
+    <p>대신 업계에 계신 분이 많이 보실수록 신문의 가치가 올라갑니다. 그게 저희가 기간 제한 없이 계정을 열어 드리는 이유입니다.</p>
+    <p><b>나중에 유료로 바뀌거나, 결제를 요구하지 않습니다.</b> 이벤트 기간도, 선착순도 없습니다.</p>
+  </div>
+</div></section>
+
+<section class="apply" id="apply"><div class="wrap">
+  <p class="eyebrow">APPLY</p>
+  <h2>무료 평생구독 신청</h2>
+  <p class="sub">아래 내용을 남겨 주시면 영업일 기준 1~2일 안에 계정을 만들어 이메일로 보내 드립니다.</p>
+
+  <form id="f" novalidate autocomplete="on">
+    <div class="row">
+      <div class="f">
+        <label for="name">이름<i>*</i></label>
+        <input id="name" name="name" type="text" autocomplete="name" placeholder="홍길동" required>
+      </div>
+      <div class="f">
+        <label for="phone">휴대폰 번호<i>*</i></label>
+        <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-0000-0000" required>
+      </div>
+    </div>
+
+    <div class="f">
+      <label for="email">이메일<i>*</i><em>이 주소로 계정을 보내 드립니다</em></label>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" required>
+    </div>
+
+    <div class="row">
+      <div class="f">
+        <label for="role">구분<i>*</i></label>
+        <select id="role" name="role" required>
+          <option value="">선택해 주세요</option>
+          <option>대표 · 관장</option>
+          <option>트레이너 · 강사</option>
+          <option>센터 직원 · 매니저</option>
+          <option>창업 준비 중</option>
+          <option>업계 종사자 (장비 · 교육 · 유통 등)</option>
+          <option>기타</option>
+        </select>
+      </div>
+      <div class="f">
+        <label for="center">소속<em>선택</em></label>
+        <input id="center" name="center" type="text" autocomplete="organization" placeholder="○○ 피트니스 / ○○ 필라테스">
+      </div>
+    </div>
+
+    <div class="f">
+      <label for="area">지역<em>선택</em></label>
+      <input id="area" name="area" type="text" placeholder="예: 서울 강남구">
+    </div>
+
+    <input class="hp" type="text" id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <label class="agree"><input type="checkbox" id="agree" required>
+      <span><b>[필수] 개인정보 수집·이용에 동의합니다.</b>
+      <small>수집 항목: 이름, 휴대폰 번호, 이메일, 구분, 소속, 지역 · 이용 목적: 구독 계정 발급 및 안내 · 보유 기간: 구독 해지 시까지</small></span></label>
+
+    <label class="agree"><input type="checkbox" id="marketing">
+      <span><b>[선택] 광고 · 행사 소식 수신에 동의합니다.</b>
+      <small>동의하지 않아도 구독 신청에는 영향이 없습니다.</small></span></label>
+
+    <p class="err" id="err"></p>
+    <button class="cta" type="submit" id="go" data-label="무료 구독 신청하기">무료 구독 신청하기</button>
+    <p class="formnote">신청 후 영업일 기준 1~2일 내 이메일 발송 · 문의 010-7559-3111</p>
+  </form>
+
+  <div class="done" id="done">
+    <h3>신청이 접수되었습니다</h3>
+    <p>적어 주신 이메일로 계정 정보를 보내 드리겠습니다.</p>
+    <ul class="steps">
+      <li><i>1</i><span>영업일 기준 1~2일 안에 계정을 만듭니다.</span></li>
+      <li><i>2</i><span>아이디와 첫 비밀번호를 이메일로 보내 드립니다.</span></li>
+      <li><i>3</i><span>로그인 후 비밀번호를 바꾸시면 바로 전체 지면을 보실 수 있습니다.</span></li>
+    </ul>
+    <p style="margin-top:16px;color:var(--muted);font-size:13.5px">메일이 보이지 않으면 스팸함을 확인해 주세요. 그래도 없으면 010-7559-3111로 연락 주시면 바로 확인해 드립니다.</p>
+  </div>
+
+  <div class="done" id="fail">
+    <h3>잠시 접수가 되지 않습니다</h3>
+    <p>아래 내용을 복사해 문자나 카카오톡으로 보내 주시면 동일하게 처리해 드립니다.</p>
+    <pre class="copy" id="preview"></pre>
+    <div class="btns">
+      <a id="sms" href="#">문자로 보내기</a>
+      <button type="button" id="copy">내용 복사 (카카오톡용)</button>
+      <a href="tel:01075593111">전화하기</a>
+    </div>
+  </div>
+</div></section>
+
+<section class="faq"><div class="wrap">
+  <p class="eyebrow">FAQ</p>
+  <h2>자주 묻는 질문</h2>
+  <div>
+    <details><summary>정말 평생 무료인가요? 나중에 돈을 내라고 하지 않나요?</summary>
+      <p>네, 구독료는 없습니다. 광고로 운영되는 신문이라 읽는 분께 비용을 청구하지 않습니다. 신청하실 때 결제 수단을 받지 않는 이유이기도 합니다.</p></details>
+    <details><summary>계정은 언제 만들어지나요?</summary>
+      <p>영업일 기준 1~2일 안에 만들어 적어 주신 이메일로 아이디와 첫 비밀번호를 보내 드립니다. 로그인 후 비밀번호를 바꿔서 쓰시면 됩니다.</p></details>
+    <details><summary>광고 전화나 문자가 오나요?</summary>
+      <p>구독 안내 외의 영업 전화는 드리지 않습니다. 광고·행사 소식은 선택 항목에 동의하신 분께만 보내 드리고, 동의는 언제든 철회하실 수 있습니다.</p></details>
+    <details><summary>센터 직원이나 창업 준비 중인 사람도 신청할 수 있나요?</summary>
+      <p>가능합니다. 대표·관장이 아니어도, 아직 센터를 열기 전이어도 신청하실 수 있습니다. 구분 항목에서 해당하는 것을 골라 주세요.</p></details>
+    <details><summary>이미 계정이 있는데 또 신청해도 되나요?</summary>
+      <p>이미 계정이 있으시면 그대로 쓰시면 됩니다. 로그인이 안 되시면 신청해 주시거나 010-7559-3111로 연락 주시면 확인해 드립니다.</p></details>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <b>피트니스경영신문 무료 평생구독 신청 창구</b>
+  <p>이 페이지는 무료 구독 신청만 받습니다. 신청하신 정보는 구독 계정 발급과 안내 목적으로만 쓰이며, 다른 곳에 제공하지 않습니다.</p>
+  <p>문의 · 신청 확인 <a href="tel:01075593111">010-7559-3111</a> (문자 · 카카오톡 가능)</p>
+</div></footer>
+
+<script>
+(function () {
+  "use strict";
+  var PHONE = "01075593111";
+  var SHEET_URL = "__SUB_SHEET_URL__";
+  if (SHEET_URL.indexOf("https://script.google.com/") !== 0) SHEET_URL = "";
+
+  var form = document.getElementById("f");
+  var err  = document.getElementById("err");
+  var btn  = document.getElementById("go");
+  var ok   = document.getElementById("done");
+  var fail = document.getElementById("fail");
+
+  function v(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
+  function mark(id, bad) { var el = document.getElementById(id); if (el) el.classList.toggle("bad", !!bad); }
+
+  // 전화번호 입력 중 자동 하이픈
+  var phone = document.getElementById("phone");
+  phone.addEventListener("input", function () {
+    var d = phone.value.replace(/\D/g, "").slice(0, 11);
+    phone.value = d.length > 7 ? d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7)
+                : d.length > 3 ? d.slice(0, 3) + "-" + d.slice(3) : d;
+  });
+
+  var PHONE_RE = /^01[016789]-?\d{3,4}-?\d{4}$/;
+  var MAIL_RE  = /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/;
+
+  function show(el) {
+    form.style.display = "none";
+    ok.classList.remove("on"); fail.classList.remove("on");
+    el.classList.add("on");
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var bad = [];
+    var agree = document.getElementById("agree").checked;
+
+    if (!v("name"))                  { bad.push("이름");     mark("name", 1); }  else mark("name", 0);
+    if (!PHONE_RE.test(v("phone")))  { bad.push("휴대폰 번호"); mark("phone", 1); } else mark("phone", 0);
+    if (!MAIL_RE.test(v("email")))   { bad.push("이메일");   mark("email", 1); } else mark("email", 0);
+    if (!v("role"))                  { bad.push("구분");     mark("role", 1); }  else mark("role", 0);
+    if (!agree)                      { bad.push("개인정보 수집·이용 동의"); }
+
+    if (bad.length) {
+      err.textContent = "다음 항목을 확인해 주세요: " + bad.join(", ");
+      err.classList.add("on");
+      var first = form.querySelector(".bad"); if (first) first.focus();
+      return;
+    }
+    err.classList.remove("on");
+
+    var data = {
+      name: v("name"), phone: v("phone"), email: v("email"),
+      role: v("role"), center: v("center"), area: v("area"),
+      agree: "동의",
+      marketing: document.getElementById("marketing").checked ? "동의" : "미동의",
+      website: v("website"),
+      page: location.pathname
+    };
+
+    var text = ["[피트니스경영신문 무료 평생구독 신청]",
+      "이름: " + data.name, "연락처: " + data.phone, "이메일: " + data.email,
+      "구분: " + data.role, "소속: " + (data.center || "-"), "지역: " + (data.area || "-"),
+      "개인정보 수집·이용 동의: 동의", "광고 수신 동의: " + data.marketing].join("\n");
+
+    function fallback() {
+      document.getElementById("preview").textContent = text;
+      document.getElementById("sms").href = "sms:" + PHONE + "?&body=" + encodeURIComponent(text);
+      show(fail);
+    }
+
+    if (!SHEET_URL) { fallback(); return; }
+
+    btn.disabled = true; btn.textContent = "접수 중…";
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
+
+    fetch(SHEET_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(data),
+      signal: ctrl ? ctrl.signal : undefined
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) { if (!res || res.ok !== true) throw new Error("not ok"); show(ok); })
+      .catch(fallback)
+      .then(function () {
+        clearTimeout(timer);
+        btn.disabled = false; btn.textContent = btn.dataset.label;
+      });
+  });
+
+  var copy = document.getElementById("copy");
+  copy.addEventListener("click", function () {
+    var pre = document.getElementById("preview");
+    function done(m) { copy.textContent = m; setTimeout(function () { copy.textContent = "내용 복사 (카카오톡용)"; }, 2000); }
+    try {
+      navigator.clipboard.writeText(pre.textContent).then(
+        function () { done("복사됨"); },
+        function () { var r = document.createRange(); r.selectNodeContents(pre); var s = getSelection(); s.removeAllRanges(); s.addRange(r); done("선택됨 · 길게 눌러 복사"); }
+      );
+    } catch (x) { done("길게 눌러 복사해 주세요"); }
+  });
+})();
+</script>
+</body>
+</html>
