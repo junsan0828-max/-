@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>피트니스경영신문 무료 평생구독 신청</title>
-<meta name="description" content="매주 월요일 체육시설·소상공인 지원사업 요약 메일, 주간 업계 브리핑, 제휴사 할인, 자료실·구인·시설매매 커뮤니티까지. 피트니스경영신문을 평생 무료로 구독하세요.">
+<meta name="description" content="매주 월요일 체육시설·소상공인 지원사업 요약 메일, 주간 업계 브리핑, 제휴사 할인, 자료실·구인·시설매매 커뮤니티, 체형 분석 라인 드로잉·전자 회원 계약서 도구까지. 피트니스경영신문을 평생 무료로 구독하세요.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="피트니스경영신문 무료 평생구독 신청">
-<meta property="og:description" content="매주 월요일 지원사업 요약 메일 + 주간 업계 브리핑 + 제휴사 할인 + 자료실·구인·시설매매 커뮤니티. 구독료 평생 0원.">
+<meta property="og:description" content="매주 월요일 지원사업 요약 메일 + 주간 업계 브리핑 + 제휴사 할인 + 자료실·구인·시설매매 커뮤니티 + 체형 분석·전자 계약서 도구. 구독료 평생 0원.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;700;900&display=swap">
@@ -85,6 +85,19 @@ h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-h
 .perks b{display:block;color:var(--ink);font-size:16.5px;font-weight:700;line-height:1.55;letter-spacing:-.01em}
 .perks .d{display:block;margin-top:7px;font-size:14px;color:var(--body);line-height:1.7}
 
+/* 구독자 도구 */
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(268px,1fr));gap:16px;margin-top:30px}
+.tool{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 22px;min-width:0}
+.tool h3{margin-top:2px;font-size:19px;font-weight:700;letter-spacing:-.015em;line-height:1.45}
+.tool h3 + p{margin-top:11px;font-size:14.5px;line-height:1.72}
+.tool ul{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:7px}
+.tool li{position:relative;padding-left:16px;font-size:13.5px;color:var(--body)}
+.tool li::before{content:"";position:absolute;left:2px;top:.66em;width:5px;height:5px;border-radius:50%;background:var(--ink)}
+.tool .go{margin-top:auto;padding-top:22px}
+.tool .go a{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--on-accent);text-decoration:none;font-size:14.5px;font-weight:700;padding:12px 20px;border-radius:8px}
+.tool .go a:hover{opacity:.84}
+.toolnote{margin-top:17px;font-size:13px;color:var(--muted)}
+
 /* 무료 이유 */
 .why{background:var(--card)}
 .why .box{margin-top:26px;border:1px solid var(--line);border-radius:12px;padding:24px 22px}
@@ -153,8 +166,8 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   <span class="tag">구독료 평생 0원 · 인원 제한 없음</span>
   <h1>매주 월요일, 지금 신청할 수 있는<br>지원사업을 메일로 보내 드립니다.</h1>
   <p class="lead">헬스장·필라테스 운영자를 위한 업계 신문 <b>피트니스경영신문</b>입니다.
-  체육시설·소상공인 지원사업 요약과 주간 업계 브리핑, 제휴사 할인, 자료실·구인·시설매매 커뮤니티까지
-  <b>구독료 없이 평생</b> 쓰실 수 있습니다. 신청하시면 저희가 계정을 직접 만들어 이메일로 보내 드립니다.</p>
+  체육시설·소상공인 지원사업 요약과 주간 업계 브리핑, 제휴사 할인, 자료실·구인·시설매매 커뮤니티,
+  그리고 회원 <b>체형 분석</b>과 <b>전자 계약서</b> 도구까지 <b>구독료 없이 평생</b> 쓰실 수 있습니다. 신청하시면 저희가 계정을 직접 만들어 이메일로 보내 드립니다.</p>
   <a class="cta" href="#apply">무료 구독 신청하기 →</a>
   <p class="fine">이름 · 연락처 · 이메일만 받습니다 · 결제 수단을 묻지 않습니다</p>
 </div></div>
@@ -214,6 +227,39 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
       <span class="d">지난 지원사업 공고와 운영 자료를 모아 둔 자료실, 그리고 구인과 시설 매매 게시판을 쓰실 수 있습니다.</span>
     </div></li>
   </ol>
+  <p class="sub" style="margin-top:18px">여기에 센터에서 바로 쓰는 <b>실무 도구 두 가지</b>가 더해집니다.</p>
+</div></section>
+
+<section><div class="wrap">
+  <p class="eyebrow">TOOLS</p>
+  <h2>신문과 함께 열리는 도구 두 가지</h2>
+  <p class="sub">구독 계정과 함께, 센터에서 매일 쓰는 도구 두 가지를 안내해 드립니다. 설치도, 추가 결제도 없습니다.</p>
+
+  <div class="tools">
+    <article class="tool">
+      <p class="kicker">체형 분석</p>
+      <h3>체형 분석 라인 드로잉</h3>
+      <p>회원 사진 위에 수평선·수직선·각도선을 그어 자세를 짚어 줍니다. “어깨가 이만큼 기울어져 있다”를 말이 아니라 그림 한 장으로 보여 줄 수 있습니다.</p>
+      <ul>
+        <li>사진 위 수평·수직·기울기·각도선</li>
+        <li>분석 화면 PNG로 저장</li>
+        <li>휴대폰으로 찍어 바로 분석</li>
+      </ul>
+      <p class="go"><a href="/posture">라인 드로잉 열어 보기 →</a></p>
+    </article>
+    <article class="tool">
+      <p class="kicker">계약</p>
+      <h3>전자 회원 계약서</h3>
+      <p>계약 기간·금액·이용약관·서명을 한 화면에서 채우고 인쇄하거나 카카오톡으로 보냅니다. 종이 계약서를 다시 쓰지 않아도 되고, 서명이 끝난 계약서를 그대로 남길 수 있습니다.</p>
+      <ul>
+        <li>계약 내역 · 약관 · 서명을 한 화면에</li>
+        <li>인쇄 · 카카오톡 공유</li>
+        <li>센터 약관 문구 직접 설정</li>
+      </ul>
+      <p class="go"><a href="/contract">계약서 만들어 보기 →</a></p>
+    </article>
+  </div>
+  <p class="toolnote">두 도구 모두 웹에서 바로 열립니다. 구독 신청 후 보내 드리는 계정 안내에 주소를 함께 적어 드립니다.</p>
 </div></section>
 
 <section class="why"><div class="wrap">
@@ -293,7 +339,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
     <ul class="steps">
       <li><i>1</i><span>영업일 기준 1~2일 안에 계정을 만듭니다.</span></li>
       <li><i>2</i><span>아이디와 첫 비밀번호를 이메일로 보내 드립니다.</span></li>
-      <li><i>3</i><span>로그인 후 비밀번호를 바꾸시면 커뮤니티와 자료실이 열립니다.</span></li>
+      <li><i>3</i><span>로그인 후 비밀번호를 바꾸시면 커뮤니티·자료실과 실무 도구 두 가지를 쓰실 수 있습니다.</span></li>
       <li><i>4</i><span>다음 월요일부터 지원사업 요약 메일이 발송됩니다.</span></li>
     </ul>
     <p style="margin-top:16px;color:var(--muted);font-size:13.5px">메일이 보이지 않으면 스팸함을 확인해 주세요. 그래도 없으면 010-7559-3111로 연락 주시면 바로 확인해 드립니다.</p>
@@ -327,6 +373,8 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
       <p>구독 안내 외의 영업 전화는 드리지 않습니다. 광고·행사 소식은 선택 항목에 동의하신 분께만 보내 드리고, 동의는 언제든 철회하실 수 있습니다.</p></details>
     <details><summary>센터 직원이나 창업 준비 중인 사람도 신청할 수 있나요?</summary>
       <p>가능합니다. 대표·관장이 아니어도, 아직 센터를 열기 전이어도 신청하실 수 있습니다. 구분 항목에서 해당하는 것을 골라 주세요.</p></details>
+    <details><summary>구독하면 어떤 도구를 쓸 수 있나요?</summary>
+      <p>회원 사진에 선을 그어 자세를 분석하는 <b>체형 분석 라인 드로잉</b>과, 계약 내역·약관·서명을 담아 인쇄·공유하는 <b>전자 회원 계약서</b> 두 가지입니다. 둘 다 웹에서 바로 열리고 설치나 추가 결제가 없습니다.</p></details>
     <details><summary>이미 계정이 있는데 또 신청해도 되나요?</summary>
       <p>이미 계정이 있으시면 그대로 쓰시면 됩니다. 로그인이 안 되시면 신청해 주시거나 010-7559-3111로 연락 주시면 확인해 드립니다.</p></details>
   </div>
