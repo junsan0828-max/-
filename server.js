@@ -13,7 +13,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import handler from "serve-handler";
 import compression from "compression";
-import { NAF_GROUPS } from "./naf-links.js";
+import { NAF_GROUPS, NAF_PINNED } from "./naf-links.js";
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
 const DIST = path.resolve("dist");
@@ -180,6 +180,13 @@ function abbrs(names) {
 
 function nafPage() {
   const G = NAF_GROUPS;
+  // 상단 고정 바: 매일 여는 업무를 아코디언 밖으로 빼서 1클릭으로 엽니다.
+  const pinned = NAF_PINNED.length ? `<nav class="pinbar" aria-label="자주 쓰는 업무"><div class="pw"><span class="pl">고정</span>` +
+    NAF_PINNED.map((it) => {
+      const e = /^https?:\/\//.test(it.href);
+      const mark = it.name.replace(/^[^0-9A-Za-z가-힣]+/, "").charAt(0) || "•";
+      return `<a class="pchip" href="${esc(it.href)}"${e ? ' target="_blank" rel="noopener noreferrer"' : ""} title="${esc(it.desc)}"><span class="s">${esc(mark)}</span>${esc(it.name)}${e ? '<em aria-hidden="true">↗</em>' : ""}</a>`;
+    }).join("") + `</div></nav>` : "";
   // 스크립트 없이(CSP 차단) 라디오 + 라벨로 그룹을 펼칩니다. gx = 전부 닫힘.
   const sw = `<input type="radio" name="g" id="gx" class="sw" checked>` +
     G.map((_, i) => `<input type="radio" name="g" id="g${i}" class="sw">`).join("");
@@ -214,6 +221,15 @@ header{background:var(--navy);color:#fff;padding:calc(18px + env(safe-area-inset
 .ht p{margin:0;font-size:10.5px;letter-spacing:.2em;font-weight:800;color:#9db9f2}.ht h1{margin:2px 0 0;font-size:18px}
 header form{margin-left:auto}header button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer}
 main{max-width:1000px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+.pinbar{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 6px 16px rgba(11,31,68,.07)}
+.pinbar .pw{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none}
+.pinbar .pw::-webkit-scrollbar{display:none}
+.pinbar .pl{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--muted);padding-right:2px}
+.pchip{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:7px 13px 7px 7px;border:1px solid var(--line);border-radius:100px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:13.5px;font-weight:700;white-space:nowrap;transition:border-color .15s,color .15s}
+.pchip:hover{border-color:var(--accent);color:var(--accent)}
+.pchip .s{width:24px;height:24px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;letter-spacing:0;flex:0 0 auto}
+@media (prefers-color-scheme:dark){.pchip .s{background:var(--accent);color:#08142c}}
+.pchip em{font-style:normal;font-size:11px;color:var(--accent);margin-left:-2px}
 .hint{margin:0;font-size:12.5px;color:var(--muted)}
 .sw{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px;align-items:start}
@@ -241,7 +257,8 @@ footer{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px}
 </style></head><body>
 <header><div class="hw"><div class="mark">NAF</div><div class="ht"><p>NAF CORPORATION</p><h1>업무 페이지</h1></div>
 <form method="post" action="/naf/logout"><button type="submit">로그아웃</button></form></div></header>
-<main><p class="hint">사각형을 누르면 그 안의 업무가 펼쳐집니다.</p>
+${pinned}
+<main><p class="hint">위 고정 바는 매일 여는 업무 ${NAF_PINNED.length}개입니다. 아래 사각형을 누르면 그 안의 업무가 펼쳐집니다.</p>
 ${sw}<div class="grid">${cards}</div>
 <footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main></body></html>`;
 }
