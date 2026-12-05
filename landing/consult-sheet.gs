@@ -158,8 +158,9 @@ function testNotion() {
   Logger.log("성공! 노션에서 '연동 테스트' 줄을 확인하세요.");
 }
 
+// 배포된 코드가 최신인지 바깥에서 확인하는 용도입니다. 코드를 고치면 v를 올립니다.
 function doGet() {
-  return json({ ok: true, service: "consult-sheet" });
+  return json({ ok: true, service: "consult-sheet", v: 2, tabs: [SHEET_NAME, SUB_SHEET_NAME] });
 }
 
 // 셀 수식 실행 방지 + 길이 제한
