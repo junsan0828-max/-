@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "../lib/trpc";
 import { toast } from "sonner";
-import { Search, ChevronRight, MapPin, Users, UserCheck, Clock, UserX, Pause, TrendingUp, TrendingDown, Minus, X, Wrench } from "lucide-react";
+import { Search, ChevronRight, MapPin, Users, UserCheck, Clock, UserX, Pause, TrendingUp, TrendingDown, Minus, X, Wrench, Plus, Pencil } from "lucide-react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 type TypeFilter = "all" | "PT" | "헬스" | "다이어트" | "종료";
@@ -368,6 +368,14 @@ export default function AdminMembers() {
     <div className="space-y-4 pb-20">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold">회원 관리</h1>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setLocation("/members/new")}
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:opacity-90 transition-opacity"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            회원 등록
+          </button>
         {/* 데이터 정리 도구 (평소엔 접어둠 — 데이터가 꼬였을 때만 사용) */}
         <div className="relative">
           <button
@@ -444,6 +452,7 @@ export default function AdminMembers() {
               </div>
             </>
           )}
+        </div>
         </div>
       </div>
 
@@ -712,7 +721,16 @@ export default function AdminMembers() {
                     </div>
                   )}
                 </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setLocation(`/members/${primary.id}/edit`); }}
+                    className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                  >
+                    <Pencil className="h-3 w-3" />
+                    수정
+                  </button>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </div>
               </div>
             </div>
           );
