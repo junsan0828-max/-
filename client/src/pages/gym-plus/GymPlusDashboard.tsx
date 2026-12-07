@@ -104,6 +104,80 @@ function MissionWeekBanner() {
   );
 }
 
+function AttendanceCard({ logs }: { logs: { logDate: string; title?: string | null }[] }) {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth(); // 0-indexed
+  const today = now.toISOString().slice(0, 10);
+
+  // 이번 달 출석체크 날짜 set
+  const checkedDates = new Set(
+    logs
+      .filter((l) => l.title === "출석체크" && l.logDate.startsWith(`${year}-${String(month + 1).padStart(2, "0")}`))
+      .map((l) => l.logDate)
+  );
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0=일
+  const totalCount = checkedDates.size;
+
+  const cells: (number | null)[] = [
+    ...Array(firstDayOfWeek).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+
+  const monthLabel = `${year}년 ${month + 1}월`;
+  const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
+
+  return (
+    <div className="rounded-2xl border border-[#0B1D3A]/15 bg-white shadow-sm overflow-hidden">
+      <div className="px-4 pt-4 pb-3 flex items-center justify-between">
+        <div>
+          <p className="text-[11px] text-gray-400 font-medium tracking-widest uppercase mb-0.5">Attendance</p>
+          <p className="text-sm font-bold text-[#1a2b4b]">{monthLabel} 출석 현황</p>
+        </div>
+        <div className="text-right">
+          <p className="text-[26px] font-black text-[#0B1D3A] leading-none">{totalCount}<span className="text-sm font-semibold text-gray-400 ml-1">일</span></p>
+          <p className="text-[10px] text-gray-400 mt-0.5">{daysInMonth}일 중</p>
+        </div>
+      </div>
+
+      {/* 요일 헤더 */}
+      <div className="px-3 pb-1 grid grid-cols-7 gap-0.5">
+        {DAY_LABELS.map((d, i) => (
+          <div key={d} className={`text-center text-[10px] font-semibold py-0.5 ${i === 0 ? "text-red-400" : i === 6 ? "text-blue-400" : "text-gray-400"}`}>{d}</div>
+        ))}
+      </div>
+
+      {/* 날짜 그리드 */}
+      <div className="px-3 pb-4 grid grid-cols-7 gap-0.5">
+        {cells.map((day, idx) => {
+          if (!day) return <div key={`empty-${idx}`} />;
+          const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+          const checked = checkedDates.has(dateStr);
+          const isToday = dateStr === today;
+          const isSun = (firstDayOfWeek + day - 1) % 7 === 0;
+          const isSat = (firstDayOfWeek + day - 1) % 7 === 6;
+          return (
+            <div
+              key={day}
+              className={`aspect-square flex items-center justify-center rounded-full text-[11px] font-bold transition-colors
+                ${checked ? "bg-[#0B1D3A] text-white" : isToday ? "border border-[#0B1D3A] text-[#0B1D3A]" : isSun ? "text-red-400" : isSat ? "text-blue-400" : "text-gray-500"}`}
+            >
+              {day}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="px-4 pb-3 flex items-center gap-3 text-[10px] text-gray-400">
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-[#0B1D3A] inline-block" /> 출석</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full border border-[#0B1D3A] inline-block" /> 오늘</span>
+      </div>
+    </div>
+  );
+}
+
 function daysUntil(dateStr: string | null | undefined) {
   if (!dateStr) return null;
   const diff = Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000);
@@ -167,8 +241,8 @@ export default function GymPlusDashboard() {
         )}
       </div>
 
-      {/* 2. 다이어트페이백 이번 주 미션 배너 — 프로그램 참여 회원만 표시 */}
-      {member?.programName && <MissionWeekBanner />}
+      {/* 2. 이번 달 출석 달력 */}
+      <AttendanceCard logs={logs ?? []} />
 
       {/* 3. 회원권 D-day — 재등록 유도 구간이면 재등록 신청(결제) 창으로 바로 연결 */}
       {daysLeft !== null && (
