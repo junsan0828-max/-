@@ -13,7 +13,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import handler from "serve-handler";
 import compression from "compression";
-import { NAF_GROUPS, NAF_PINNED } from "./naf-links.js";
+import { NAF_GROUPS } from "./naf-links.js";
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
 const DIST = path.resolve("dist");
@@ -165,28 +165,8 @@ ${setup ? "" : `<form method="post" action="/naf/login" autocomplete="on">
 </main></body></html>`;
 }
 
-// 이름에서 아이콘용 약자를 만듭니다. "통합 운영시스템" → "통운", "FIT STEP 어드민" → "FS"
-const abbr = (s) => s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
-// 같은 그룹 안에서 약자가 겹치면 끝 단어의 첫 글자를 써서 구분합니다.
-function abbrs(names) {
-  const base = names.map(abbr);
-  const dup = new Set(base.filter((m, i) => base.indexOf(m) !== i));
-  return base.map((m, i) => {
-    if (!dup.has(m)) return m;
-    const w = names[i].trim().split(/\s+/);
-    return w[0][0] + w[w.length - 1][0];
-  });
-}
-
 function nafPage() {
   const G = NAF_GROUPS;
-  // 상단 고정 바: 매일 여는 업무를 아코디언 밖으로 빼서 1클릭으로 엽니다.
-  const pinned = NAF_PINNED.length ? `<nav class="pinbar" aria-label="자주 쓰는 업무"><div class="pw"><span class="pl">고정</span>` +
-    NAF_PINNED.map((it) => {
-      const e = /^https?:\/\//.test(it.href);
-      const mark = it.name.replace(/^[^0-9A-Za-z가-힣]+/, "").charAt(0) || "•";
-      return `<a class="pchip" href="${esc(it.href)}"${e ? ' target="_blank" rel="noopener noreferrer"' : ""} title="${esc(it.desc)}"><span class="s">${esc(mark)}</span>${esc(it.name)}${e ? '<em aria-hidden="true">↗</em>' : ""}</a>`;
-    }).join("") + `</div></nav>` : "";
   // 스크립트 없이(CSP 차단) 라디오 + 라벨로 그룹을 펼칩니다. gx = 전부 닫힘.
   const sw = `<input type="radio" name="g" id="gx" class="sw" checked>` +
     G.map((_, i) => `<input type="radio" name="g" id="g${i}" class="sw">`).join("");
@@ -195,7 +175,10 @@ function nafPage() {
     const lock = g.items.filter((it) => it.lock).length;
     const ext = g.items.filter((it) => /^https?:\/\//.test(it.href)).length;
     const stat = [`업무 ${g.items.length}개`, lock ? `잠김 ${lock}` : "", ext ? `외부 ${ext}` : ""].filter(Boolean).join(" · ");
-    const tiles = abbrs(g.items.map((it) => it.name)).map((m) => `<span class="tile">${esc(m)}</span>`).join("");
+    // 닫힌 카드에서도 안에 뭐가 들었는지 보이도록 업무 이름을 그대로 적습니다.
+    const SHOW = 5;
+    const tiles = g.items.slice(0, SHOW).map((it) => `<span class="tile">${esc(it.name)}</span>`).join("") +
+      (g.items.length > SHOW ? `<span class="tile more">+${g.items.length - SHOW}</span>` : "");
     const items = g.items.map((it) => {
       const e = /^https?:\/\//.test(it.href);
       return `<a class="btn" href="${esc(it.href)}"${e ? ' target="_blank" rel="noopener noreferrer"' : ""}><b>${esc(it.name)}</b><span>${esc(it.desc)}</span>${e ? '<i aria-label="새 창">↗</i>' : it.lock ? '<i aria-label="잠김">●</i>' : ""}</a>`;
@@ -221,15 +204,6 @@ header{background:var(--navy);color:#fff;padding:calc(18px + env(safe-area-inset
 .ht p{margin:0;font-size:10.5px;letter-spacing:.2em;font-weight:800;color:#9db9f2}.ht h1{margin:2px 0 0;font-size:18px}
 header form{margin-left:auto}header button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer}
 main{max-width:1000px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
-.pinbar{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 6px 16px rgba(11,31,68,.07)}
-.pinbar .pw{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:10px 16px;scrollbar-width:none}
-.pinbar .pw::-webkit-scrollbar{display:none}
-.pinbar .pl{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--muted);padding-right:2px}
-.pchip{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:7px 13px 7px 7px;border:1px solid var(--line);border-radius:100px;background:var(--bg);color:var(--ink);text-decoration:none;font-size:13.5px;font-weight:700;white-space:nowrap;transition:border-color .15s,color .15s}
-.pchip:hover{border-color:var(--accent);color:var(--accent)}
-.pchip .s{width:24px;height:24px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;letter-spacing:0;flex:0 0 auto}
-@media (prefers-color-scheme:dark){.pchip .s{background:var(--accent);color:#08142c}}
-.pchip em{font-style:normal;font-size:11px;color:var(--accent);margin-left:-2px}
 .hint{margin:0;font-size:12.5px;color:var(--muted)}
 .sw{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:12px;align-items:start}
@@ -241,8 +215,9 @@ main{max-width:1000px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-
 @media (prefers-color-scheme:dark){.chead h2{color:#dbe6ff}}
 .x{display:none;margin-left:auto;position:relative;z-index:3;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--muted)}
 .x:hover{border-color:var(--accent);color:var(--accent)}
-.prev{height:146px;padding:10px;border:1px solid var(--line);border-radius:12px;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:13px 13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
-.tile{width:44px;height:44px;border-radius:11px;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;color:var(--muted)}
+.prev{min-height:120px;padding:14px;border:1px solid var(--line);border-radius:12px;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:13px 13px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:7px}
+.tile{max-width:100%;padding:6px 11px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.more{font-weight:800;color:var(--accent);border-style:dashed}
 .stat{margin:0;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)}
 .dot{width:7px;height:7px;border-radius:50%;background:#22c55e}
 .items{display:none;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));gap:10px;position:relative;z-index:3}
@@ -257,8 +232,7 @@ footer{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px}
 </style></head><body>
 <header><div class="hw"><div class="mark">NAF</div><div class="ht"><p>NAF CORPORATION</p><h1>업무 페이지</h1></div>
 <form method="post" action="/naf/logout"><button type="submit">로그아웃</button></form></div></header>
-${pinned}
-<main><p class="hint">위 고정 바는 매일 여는 업무 ${NAF_PINNED.length}개입니다. 아래 사각형을 누르면 그 안의 업무가 펼쳐집니다.</p>
+<main><p class="hint">사각형을 누르면 그 안의 업무가 펼쳐집니다.</p>
 ${sw}<div class="grid">${cards}</div>
 <footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main></body></html>`;
 }

@@ -5,7 +5,6 @@
 //   NAF_SUB_SHEET_URL  평생구독 신청자 구글 시트 주소
 // 값이 없거나 https:// 로 시작하지 않으면 그 버튼은 보이지 않습니다.
 // lock: true = 로그인해야 열리는 페이지
-// pin: 1~5 = /naf 맨 위 고정 바(1클릭 즐겨찾기)에 올라가는 업무, 숫자가 작을수록 앞에 섭니다.
 const ext = (v) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v.trim()) ? v.trim() : null);
 const OPS = ext(process.env.NAF_OPS_URL);
 const NOTION = ext(process.env.NAF_NOTION_URL);
@@ -28,10 +27,10 @@ const OPS_REVENUE = opsPath("/revenue");
 
 export const NAF_GROUPS = [
   {
-    title: "운영",
+    title: "자이언트짐 통합운영",
     items: [
-      OPS && { name: "통합 운영시스템", desc: "운영시스템 전체 화면", href: OPS, pin: 1 },
-      OPS_LEADS && { name: "상담관리", desc: "상담 대기 · 등록 현황", href: OPS_LEADS, pin: 2 },
+      OPS && { name: "통합 운영시스템", desc: "운영시스템 전체 화면", href: OPS },
+      OPS_LEADS && { name: "상담관리", desc: "상담 대기 · 등록 현황", href: OPS_LEADS },
       OPS_MEMBERS && { name: "회원 관리", desc: "회원 목록 · 조회", href: OPS_MEMBERS },
       OPS_MEMBER_NEW && { name: "신규 회원 등록", desc: "회원 새로 등록하기", href: OPS_MEMBER_NEW },
       OPS_SCHEDULE && { name: "스케줄 관리", desc: "수업 일정 · 예약", href: OPS_SCHEDULE },
@@ -43,7 +42,7 @@ export const NAF_GROUPS = [
     title: "컨설팅 · 교육",
     items: [
       { name: "1% 트레이너 랜딩페이지", desc: "1:1 무료 컨설팅 · 팀 컨설팅 · 1블록 교육", href: "/academy" },
-      NOTION && { name: "컨설팅 신청자 (노션)", desc: "1% 컨설팅 신청자 데이터베이스", href: NOTION, pin: 4 },
+      NOTION && { name: "컨설팅 신청자 (노션)", desc: "1% 컨설팅 신청자 데이터베이스", href: NOTION },
     ],
   },
   {
@@ -59,10 +58,10 @@ export const NAF_GROUPS = [
     title: "신문 · 제휴",
     items: [
       { name: "피트니스경영신문", desc: "독자 화면 · 기사 확인", href: "https://ifk.co.kr" },
-      { name: "신문사 관리자", desc: "기사 · 게시판 관리 (/nad)", href: "https://ifk.co.kr/nad/", pin: 3 },
+      { name: "신문사 관리자", desc: "기사 · 게시판 관리 (/nad)", href: "https://ifk.co.kr/nad/" },
       { name: "인포크링크 관리자", desc: "구독 신청 링크 · 폼 관리", href: "https://link.inpock.co.kr/admin" },
       { name: "무료 평생구독 랜딩페이지", desc: "피트니스경영신문 구독 신청 받기", href: "/subscribe" },
-      SUB_SHEET && { name: "평생구독 신청자 시트", desc: "신청자 명단 · 계정 발급 현황", href: SUB_SHEET, pin: 5 },
+      SUB_SHEET && { name: "평생구독 신청자 시트", desc: "신청자 명단 · 계정 발급 현황", href: SUB_SHEET },
     ],
   },
   {
@@ -74,8 +73,3 @@ export const NAF_GROUPS = [
     ],
   },
 ].map((g) => ({ ...g, items: g.items.filter(Boolean) }));
-
-// 상단 고정 바에 올릴 업무 (pin 번호 순서대로)
-export const NAF_PINNED = NAF_GROUPS.flatMap((g) => g.items)
-  .filter((it) => it.pin)
-  .sort((a, b) => a.pin - b.pin);
