@@ -27,12 +27,14 @@ export default function GymPlusDashboard() {
   const { data: videos } = trpc.gymPlus.listVideos.useQuery({});
   const { data: logs } = trpc.gymPlus.listWorkoutLogs.useQuery({});
 
-  const today = new Date().toISOString().slice(0, 10);
-  const todayLog = logs?.find((l) => l.logDate === today);
   const daysLeft = daysUntil(member?.membershipEnd);
   const pinnedEvents = events?.filter((e) => e.isPinned) ?? [];
   const latestEvents = events?.slice(0, 3) ?? [];
   const featuredVideos = videos?.slice(0, 4) ?? [];
+
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const monthlyWorkouts = logs?.filter((l) => l.logDate.startsWith(thisMonth)).length ?? 0;
+  const totalWorkouts = logs?.length ?? 0;
 
   return (
     <div className="p-4 space-y-5">
@@ -47,46 +49,40 @@ export default function GymPlusDashboard() {
         )}
       </div>
 
-      {/* 회원권 D-day */}
+      {/* 헬스권 카드 — D-day + 출석 통합 */}
       {daysLeft !== null && (
         <div
-          className={`rounded-xl p-4 border flex items-center justify-between cursor-pointer ${
-            daysLeft <= 7 ? "bg-red-500/10 border-red-500/30" : "bg-card border-border"
+          className={`rounded-xl border cursor-pointer transition-colors ${
+            daysLeft <= 7 ? "bg-red-500/10 border-red-500/30" : "bg-card border-border hover:border-primary/50"
           }`}
           onClick={() => navigate("/gym-plus/membership")}
         >
-          <div>
-            <p className="text-xs text-muted-foreground">회원권 만료까지</p>
-            <p className={`font-bold text-xl ${daysLeft <= 7 ? "text-red-400" : "text-foreground"}`}>
-              {daysLeft > 0 ? `D-${daysLeft}` : daysLeft === 0 ? "오늘 만료" : "만료됨"}
-            </p>
+          <div className="p-4 flex items-center justify-between">
+            <div>
+              <p className="text-xs text-muted-foreground">헬스권 만료까지</p>
+              <p className={`font-bold text-xl mt-0.5 ${daysLeft <= 7 ? "text-red-400" : "text-foreground"}`}>
+                {daysLeft > 0 ? `D-${daysLeft}` : daysLeft === 0 ? "오늘 만료" : "만료됨"}
+              </p>
+              {daysLeft > 0 && member?.membershipEnd && (
+                <p className="text-[10px] text-muted-foreground mt-0.5">
+                  {member.membershipEnd.slice(0, 10).replace(/-/g, ".")} 만료
+                </p>
+              )}
+            </div>
+            <div className="text-right">
+              <p className="text-[10px] text-muted-foreground">이번달 출석</p>
+              <p className="font-bold text-xl text-primary">{monthlyWorkouts}일</p>
+              <p className="text-[10px] text-muted-foreground">누적 {totalWorkouts}일 →</p>
+            </div>
           </div>
-          <span className="text-2xl">◈</span>
+          {daysLeft <= 5 && daysLeft > 0 && (
+            <div className="border-t border-red-500/20 px-4 py-2 flex items-center justify-between">
+              <p className="text-xs text-red-400">만료 임박 · 재등록 안내</p>
+              <p className="text-xs text-primary font-semibold">재등록 →</p>
+            </div>
+          )}
         </div>
       )}
-
-      {/* 오늘 운동 */}
-      <div
-        className="bg-card rounded-xl p-4 border border-border cursor-pointer hover:border-primary/50 transition-colors"
-        onClick={() => navigate("/gym-plus/workout")}
-      >
-        <div className="flex items-center justify-between mb-2">
-          <p className="font-semibold text-sm">오늘의 운동</p>
-          <span className="text-xs text-primary">기록하기 →</span>
-        </div>
-        {todayLog ? (
-          <div>
-            <p className="font-medium text-foreground">{todayLog.title || "운동 완료"}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {todayLog.durationMinutes ? `${todayLog.durationMinutes}분` : ""}
-              {todayLog.durationMinutes && todayLog.caloriesBurned ? " · " : ""}
-              {todayLog.caloriesBurned ? `${todayLog.caloriesBurned}kcal` : ""}
-            </p>
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-sm">아직 오늘 운동 기록이 없어요</p>
-        )}
-      </div>
 
       {/* 공지/이벤트 핀 */}
       {pinnedEvents.length > 0 && (
