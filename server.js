@@ -13,7 +13,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import handler from "serve-handler";
 import compression from "compression";
-import { NAF_GROUPS } from "./naf-links.js";
+import { NAF_GROUPS, NAF_SNIPPETS } from "./naf-links.js";
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
 const DIST = path.resolve("dist");
@@ -114,9 +114,11 @@ const SEC_HEADERS = {
   "X-Robots-Tag": "noindex, nofollow",
   "Referrer-Policy": "no-referrer",
 };
-const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-function send(res, status, html, extra = {}) {
-  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": PAGE_CSP, ...SEC_HEADERS, ...extra });
+const BASE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+// nonce를 준 페이지에서만 그 스크립트 한 덩이가 돌아갑니다. 외부 스크립트는 여전히 전부 막힙니다.
+const pageCsp = (nonce) => nonce ? `${BASE_CSP}; script-src 'nonce-${nonce}'; connect-src 'self'` : BASE_CSP;
+function send(res, status, html, extra = {}, nonce = null) {
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": pageCsp(nonce), ...SEC_HEADERS, ...extra });
   res.end(html);
 }
 function redirect(res, to, extra = {}) {
@@ -165,7 +167,7 @@ ${setup ? "" : `<form method="post" action="/naf/login" autocomplete="on">
 </main></body></html>`;
 }
 
-function nafPage() {
+function nafPage(nonce) {
   const G = NAF_GROUPS;
   // 스크립트 없이(CSP 차단) 라디오 + 라벨로 그룹을 펼칩니다. gx = 전부 닫힘.
   const sw = `<input type="radio" name="g" id="gx" class="sw" checked>` +
@@ -188,6 +190,10 @@ function nafPage() {
       `<div class="prev">${tiles}</div><div class="items">${items}</div>` +
       `<p class="stat"><span class="dot"></span>${esc(stat)}</p></article>`;
   }).join("");
+
+  const snips = NAF_SNIPPETS.map((sn) =>
+    `<button type="button" class="cp" data-body="${esc(sn.body)}"><b>${esc(sn.name)}</b><span>${esc(sn.desc)}</span></button>`
+  ).join("");
 
   const anyPrev = G.map((_, i) => `#g${i}:checked ~ .grid .prev`).join(",");
   const openCss = G.map((_, i) => `#g${i}:checked ~ .grid .c${i}{grid-column:1/-1;border-color:var(--accent)}
@@ -228,13 +234,197 @@ main{max-width:1000px;margin:0 auto;padding:20px 16px calc(40px + env(safe-area-
 .btn i{position:absolute;top:12px;right:14px;font-style:normal;font-size:12px;color:var(--accent)}
 ${anyPrev}{display:none}
 ${openCss}
+.sum{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 14px}
+.sum .sl{font-size:10.5px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
+.sum .si{display:flex;align-items:baseline;gap:5px;font-size:12.5px;color:var(--muted)}
+.sum .si b{font-size:17px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.sum .sre{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer}
+.sum .sre:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.sum .sre:disabled{opacity:.5;cursor:default}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.pane h3{margin:0 0 12px;font-size:13px;letter-spacing:.04em;color:var(--navy);font-weight:800}
+@media (prefers-color-scheme:dark){.pane h3{color:#dbe6ff}}
+.pane h3 .tc{font-weight:600;color:var(--muted);font-size:11.5px;margin-left:6px}
+.cps{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:9px}
+.cp{display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px 14px;border-radius:11px;background:var(--bg);border:1px solid var(--line);cursor:pointer;font-family:inherit;transition:border-color .15s}
+.cp:hover{border-color:var(--accent)}
+.cp b{font-size:13.5px;color:var(--ink)}
+.cp span{font-size:11.5px;color:var(--muted)}
+.cp.okc{border-color:#22c55e}.cp.okc b{color:#22c55e}
+.tf{display:flex;gap:8px;margin-bottom:12px}
+.tf input{flex:1;min-width:0;font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.tf input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.tf button{flex:0 0 auto;font:inherit;font-size:13.5px;font-weight:700;background:var(--accent);color:#fff;border:0;border-radius:9px;padding:10px 16px;cursor:pointer}
+.tl{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.tl li{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.tl .tk{flex:0 0 auto;width:21px;height:21px;border-radius:6px;border:1.5px solid var(--line);background:transparent;color:#fff;font-size:12px;font-weight:800;cursor:pointer;line-height:1}
+.tl li.done .tk{background:#22c55e;border-color:#22c55e}
+.tl .tt{flex:1;min-width:0;font-size:14px;color:var(--ink);word-break:break-word}
+.tl li.done .tt{color:var(--muted);text-decoration:line-through}
+.tl .td{flex:0 0 auto;background:transparent;border:0;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;padding:3px 5px}
+.tl .td:hover{color:#ef4444}
+.tmsg{margin:10px 0 0;font-size:12px;color:var(--muted)}
 footer{font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px}
 </style></head><body>
 <header><div class="hw"><div class="mark">NAF</div><div class="ht"><p>NAF CORPORATION</p><h1>업무 페이지</h1></div>
 <form method="post" action="/naf/logout"><button type="submit">로그아웃</button></form></div></header>
-<main><p class="hint">사각형을 누르면 그 안의 업무가 펼쳐집니다.</p>
+<main>
+<section class="sum" id="sum">
+  <span class="sl">오늘 확인</span>
+  <span class="si"><b id="s-sub">-</b>구독 신청 대기</span>
+  <span class="si"><b id="s-con">-</b>컨설팅 신규</span>
+  <button type="button" class="sre" id="s-re">새로고침</button>
+</section>
+<p class="hint">사각형을 누르면 그 안의 업무가 펼쳐집니다.</p>
 ${sw}<div class="grid">${cards}</div>
-<footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main></body></html>`;
+<section class="pane">
+  <h3>자주 쓰는 복사</h3>
+  <div class="cps">${snips}</div>
+</section>
+<section class="pane">
+  <h3>할일 <span class="tc" id="t-c"></span></h3>
+  <form class="tf" id="t-form" autocomplete="off">
+    <input id="t-in" type="text" maxlength="60" placeholder="할일을 적고 추가를 누르세요">
+    <button type="submit">추가</button>
+  </form>
+  <ul class="tl" id="t-list"></ul>
+  <p class="tmsg" id="t-msg">불러오는 중…</p>
+</section>
+<footer>● 표시는 로그인한 상태에서만 열리는 페이지 · ↗ 표시는 다른 사이트(새 창)</footer></main>
+<script nonce="${nonce}">
+"use strict";
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ── 오늘 확인할 숫자 ── */
+  var reBtn = $("s-re");
+  function loadSum(fresh) {
+    reBtn.disabled = true;
+    fetch("/naf/api/summary" + (fresh ? "?fresh=1" : ""), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var ok = d && d.ok && d.stats;
+        $("s-sub").textContent = ok ? d.stats.subWaiting : "-";
+        $("s-con").textContent = ok ? d.stats.consultNew : "-";
+      })
+      .catch(function () { $("s-sub").textContent = "-"; $("s-con").textContent = "-"; })
+      .then(function () { reBtn.disabled = false; });
+  }
+  reBtn.addEventListener("click", function () { loadSum(true); });
+  loadSum(false);
+
+  /* ── 원클릭 복사 ── */
+  document.querySelectorAll(".cp").forEach(function (b) {
+    var label = b.querySelector("b").textContent;
+    b.addEventListener("click", function () {
+      var text = b.dataset.body;
+      function done(msg) {
+        b.querySelector("b").textContent = msg;
+        b.classList.add("okc");
+        setTimeout(function () { b.querySelector("b").textContent = label; b.classList.remove("okc"); }, 1500);
+      }
+      try {
+        navigator.clipboard.writeText(text).then(function () { done("복사됨 ✓"); }, function () { done("복사 실패"); });
+      } catch (e) { done("복사 실패"); }
+    });
+  });
+
+  /* ── 할일 (최대 7개) ── */
+  var MAX = 7, list = $("t-list"), msg = $("t-msg"), form = $("t-form"), input = $("t-in"), cnt = $("t-c");
+  function say(m) { msg.textContent = m; msg.hidden = !m; }
+  function render(items) {
+    list.textContent = "";
+    items.forEach(function (t) {
+      var li = document.createElement("li");
+      if (t.done) li.className = "done";
+      var chk = document.createElement("button");
+      chk.type = "button"; chk.className = "tk"; chk.textContent = t.done ? "✓" : "";
+      chk.setAttribute("aria-label", t.done ? "완료 취소" : "완료");
+      chk.addEventListener("click", function () { call("PATCH", { id: t.id }); });
+      var sp = document.createElement("span");
+      sp.className = "tt"; sp.textContent = t.text;
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "td"; del.textContent = "삭제";
+      del.addEventListener("click", function () { call("DELETE", { id: t.id }); });
+      li.appendChild(chk); li.appendChild(sp); li.appendChild(del);
+      list.appendChild(li);
+    });
+    cnt.textContent = items.length ? items.length + " / " + MAX : "";
+    say(items.length ? "" : "아직 없습니다.");
+  }
+  function call(method, body) {
+    say("저장 중…");
+    var opt = { method: method, cache: "no-store" };
+    if (method !== "GET") {
+      opt.headers = { "Content-Type": "application/json" };
+      opt.body = JSON.stringify(body || {});
+    }
+    return fetch("/naf/api/todos", opt)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) { render(d.todos || []); return; }
+        say(d && d.reason === "setup" ? "시트 연결이 아직 안 돼 있습니다."
+          : d && d.reason === "full" ? "최대 " + MAX + "개까지만 됩니다."
+          : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      })
+      .catch(function () { say("연결하지 못했습니다."); });
+  }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = input.value.trim();
+    if (!v) return;
+    input.value = "";
+    call("POST", { text: v });
+  });
+  call("GET");
+})();
+</script>
+</body></html>`;
+}
+
+/* ── 신청 시트(Apps Script) 연결 ──
+   /naf 의 '오늘 확인할 숫자'와 '할일'을 구글 시트에서 읽고 씁니다.
+   주소와 토큰은 코드에 적지 않고 Railway 환경변수에서 읽습니다.
+     NAF_SHEET_API    Apps Script 웹 앱 /exec 주소
+     NAF_SHEET_TOKEN  Apps Script 스크립트 속성 NAF_TOKEN 과 같은 값
+   둘 중 하나라도 없으면 기능이 조용히 꺼지고 화면에는 '-' 로 나옵니다. */
+const SHEET_API = (() => {
+  const v = (process.env.NAF_SHEET_API || "").trim();
+  return /^https:\/\/script\.google\.com\/[^\s"'<>]+$/.test(v) ? v : null;
+})();
+const SHEET_TOKEN = (process.env.NAF_SHEET_TOKEN || "").trim();
+const SHEET_ON = Boolean(SHEET_API && SHEET_TOKEN.length >= 8);
+
+async function sheetCall(action, extra = {}, timeoutMs = 12000) {
+  if (!SHEET_ON) throw new Error("sheet off");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(SHEET_API, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ kind: "naf", token: SHEET_TOKEN, action, ...extra }),
+      signal: ctrl.signal,
+    });
+    if (!r.ok) throw new Error("status " + r.status);
+    const j = await r.json();
+    if (!j || j.ok !== true) throw new Error(j && j.error ? String(j.error) : "not ok");
+    return j;
+  } finally { clearTimeout(timer); }
+}
+
+// 숫자는 자주 바뀌지 않으니 60초만 캐시합니다. 새로고침 버튼은 캐시를 건너뜁니다.
+let sumCache = { at: 0, data: null };
+async function getSummary(fresh = false) {
+  if (!fresh && sumCache.data && Date.now() - sumCache.at < 60000) return sumCache.data;
+  const j = await sheetCall("stats");
+  sumCache = { at: Date.now(), data: j.stats };
+  return j.stats;
+}
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, { ...SEC_HEADERS, "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(obj));
 }
 
 /* ── 피트니스경영신문 최신 기사 ──
@@ -389,7 +579,46 @@ async function route(req, res) {
       if (!PW_OK) return send(res, 503, loginPage({ setup: true }));
       return redirect(res, "/naf/login?next=" + encodeURIComponent(p));
     }
-    if (p === "/naf" || p === "/naf/") return send(res, 200, nafPage());
+    if (p === "/naf" || p === "/naf/") {
+      const nonce = crypto.randomBytes(16).toString("base64");
+      return send(res, 200, nafPage(nonce), {}, nonce);
+    }
+
+    // ── /naf 전용 API (여기까지 왔다는 건 이미 로그인된 상태) ──
+    if (p === "/naf/api/summary") {
+      if (req.method !== "GET") { res.writeHead(405, { Allow: "GET", ...SEC_HEADERS }); res.end(); return; }
+      if (!SHEET_ON) return sendJson(res, 200, { ok: false, reason: "setup" });
+      try {
+        const fresh = /[?&]fresh=1(&|$)/.test(req.url || "");
+        return sendJson(res, 200, { ok: true, stats: await getSummary(fresh) });
+      } catch { return sendJson(res, 200, { ok: false, reason: "fail" }); }
+    }
+
+    if (p === "/naf/api/todos") {
+      if (!SHEET_ON) return sendJson(res, 200, { ok: false, reason: "setup" });
+      const M = req.method;
+      if (!["GET", "POST", "PATCH", "DELETE"].includes(M)) {
+        res.writeHead(405, { Allow: "GET, POST, PATCH, DELETE", ...SEC_HEADERS }); res.end(); return;
+      }
+      let body = {};
+      if (M !== "GET") {
+        let raw = "";
+        try { raw = await readBody(req); } catch { return sendJson(res, 413, { ok: false, reason: "too_big" }); }
+        try { body = JSON.parse(raw || "{}"); } catch { return sendJson(res, 400, { ok: false, reason: "bad_json" }); }
+      }
+      const action = M === "GET" ? "todos"
+                   : M === "POST" ? "todo_add"
+                   : M === "PATCH" ? "todo_toggle" : "todo_delete";
+      const extra = M === "POST" ? { text: String(body.text ?? "").slice(0, 60) }
+                  : M === "GET" ? {} : { id: String(body.id ?? "").slice(0, 32) };
+      try {
+        const j = await sheetCall(action, extra);
+        return sendJson(res, 200, { ok: true, todos: j.todos || [] });
+      } catch (e) {
+        return sendJson(res, 200, { ok: false, reason: String(e.message) === "full" ? "full" : "fail" });
+      }
+    }
+
     if (p.startsWith("/naf/")) { res.writeHead(404, SEC_HEADERS); res.end(); return; }
     for (const [k, v] of Object.entries(SEC_HEADERS)) res.setHeader(k, v);
   }

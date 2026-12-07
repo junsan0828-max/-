@@ -27,6 +27,7 @@ function doPost(e) {
     lock.waitLock(10000);
     var d = JSON.parse(e.postData.contents);
     if (d.website) return json({ ok: true }); // 스팸 봇
+    if (d.kind === "naf") return nafApi(d);
     if (d.kind === "subscribe") return saveSubscribe(d);
     if (!d.name || !/^01[016789]-?\d{3,4}-?\d{4}$/.test(d.phone || "") || d.agree !== "동의") {
       return json({ ok: false, error: "invalid" });
@@ -120,6 +121,101 @@ function subDuplicate(sh, email) {
   return false;
 }
 
+// ── NAF 업무 페이지(/naf) 전용 — 건수 조회와 할일 ──────────────
+// 숫자만 오가지만 아무나 부르지 못하게 토큰을 확인합니다.
+// [프로젝트 설정 > 스크립트 속성]에 NAF_TOKEN 을 넣고, 같은 값을
+// Railway 환경변수 NAF_SHEET_TOKEN 에도 넣으면 됩니다.
+var NAF_TODO_SHEET = "NAF 할일";
+var NAF_TODO_MAX = 7;
+
+function nafApi(d) {
+  var want = PropertiesService.getScriptProperties().getProperty("NAF_TOKEN");
+  if (!want || String(d.token || "") !== want) return json({ ok: false, error: "auth" });
+  var a = String(d.action || "");
+  if (a === "stats") return json({ ok: true, stats: nafStats() });
+  if (a === "todos") return json({ ok: true, todos: nafTodos() });
+  if (a === "todo_add") return nafTodoAdd(d.text);
+  if (a === "todo_toggle") return nafTodoSet(d.id, "toggle");
+  if (a === "todo_delete") return nafTodoSet(d.id, "delete");
+  return json({ ok: false, error: "action" });
+}
+
+// 머리글 이름으로 열 번호를 찾습니다. 열 순서를 바꿔도 따라갑니다.
+function nafCol(sh, header) {
+  if (!sh || sh.getLastRow() === 0) return 0;
+  var hdr = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  for (var i = 0; i < hdr.length; i++) if (String(hdr[i]).trim() === header) return i + 1;
+  return 0;
+}
+
+function nafCount(sh, header, match) {
+  var col = nafCol(sh, header);
+  if (!col || sh.getLastRow() < 2) return 0;
+  var vals = sh.getRange(2, col, sh.getLastRow() - 1, 1).getValues();
+  var n = 0;
+  for (var i = 0; i < vals.length; i++) if (match(String(vals[i][0]).trim())) n++;
+  return n;
+}
+
+function nafStats() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  return {
+    subWaiting: nafCount(ss.getSheetByName(SUB_SHEET_NAME), "계정 발급",
+      function (v) { return v === "" || v === "대기"; }),
+    consultNew: nafCount(ss.getSheetByName(SHEET_NAME), "진행 상태",
+      function (v) { return v === "신규"; })
+  };
+}
+
+function nafTodoSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(NAF_TODO_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(NAF_TODO_SHEET);
+    sh.appendRow(["id", "할일", "완료", "만든 시각"]);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, 4).setFontWeight("bold");
+  }
+  return sh;
+}
+
+function nafTodos() {
+  var sh = nafTodoSheet();
+  if (sh.getLastRow() < 2) return [];
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    if (!String(rows[i][0]).trim()) continue;
+    out.push({ id: String(rows[i][0]), text: String(rows[i][1]), done: rows[i][2] === true || String(rows[i][2]) === "TRUE" });
+  }
+  return out;
+}
+
+function nafTodoAdd(text) {
+  var t = String(text == null ? "" : text).trim().slice(0, 60);
+  if (!t) return json({ ok: false, error: "empty" });
+  var sh = nafTodoSheet();
+  if (nafTodos().length >= NAF_TODO_MAX) return json({ ok: false, error: "full" });
+  sh.appendRow([Utilities.getUuid().slice(0, 8), clean(t), false, new Date()]);
+  return json({ ok: true, todos: nafTodos() });
+}
+
+function nafTodoSet(id, how) {
+  var want = String(id || "").trim();
+  if (!want) return json({ ok: false, error: "empty" });
+  var sh = nafTodoSheet();
+  if (sh.getLastRow() < 2) return json({ ok: true, todos: [] });
+  var ids = sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues();
+  for (var i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) !== want) continue;
+    var row = i + 2;
+    if (how === "delete") sh.deleteRow(row);
+    else sh.getRange(row, 3).setValue(!(sh.getRange(row, 3).getValue() === true));
+    break;
+  }
+  return json({ ok: true, todos: nafTodos() });
+}
+
 // ── 노션 '1% 컨설팅 신청자' 데이터베이스에도 한 줄 추가 ──
 // 키는 코드에 적지 않고 [프로젝트 설정 > 스크립트 속성]에 NOTION_TOKEN 으로 넣습니다.
 var NOTION_DB = "429ab7bde06f8083ae5edbe18b60c32c";
@@ -160,7 +256,7 @@ function testNotion() {
 
 // 배포된 코드가 최신인지 바깥에서 확인하는 용도입니다. 코드를 고치면 v를 올립니다.
 function doGet() {
-  return json({ ok: true, service: "consult-sheet", v: 2, tabs: [SHEET_NAME, SUB_SHEET_NAME] });
+  return json({ ok: true, service: "consult-sheet", v: 3, tabs: [SHEET_NAME, SUB_SHEET_NAME, NAF_TODO_SHEET] });
 }
 
 // 셀 수식 실행 방지 + 길이 제한

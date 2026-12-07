@@ -73,3 +73,25 @@ export const NAF_GROUPS = [
     ],
   },
 ].map((g) => ({ ...g, items: g.items.filter(Boolean) }));
+
+// ── 자주 쓰는 복사 문구 ──────────────────────────────────────────
+// 매장 안내는 길고 자주 바뀌며 저장소가 공개라서 환경변수로 받습니다.
+//   NAF_GYM1_TEXT  자이언트짐 1호점 안내 (주소 · 네이버 플레이스 · 준비물 안내)
+//   NAF_GYM2_TEXT  자이언트짐 2호점 안내 (주소 · 무료주차 · 네이버 플레이스 · 준비물 안내)
+// 줄바꿈은 그냥 엔터로 넣어도 되고, 한 줄로 쓸 때는 \n 으로 적으면 됩니다.
+// 값이 없으면 그 버튼은 보이지 않습니다. 아래 링크 3개는 공개 주소라 코드에 둡니다.
+const SITE = "https://noble-unity-production-8100.up.railway.app";
+const snip = (v) => {
+  const s = typeof v === "string" ? v.trim() : "";
+  return s ? s.replace(/\\n/g, "\n") : null;
+};
+const GYM1 = snip(process.env.NAF_GYM1_TEXT);
+const GYM2 = snip(process.env.NAF_GYM2_TEXT);
+
+export const NAF_SNIPPETS = [
+  GYM1 && { name: "자이언트짐 1호점 안내", desc: "주소 · 플레이스 · 준비물", body: GYM1 },
+  GYM2 && { name: "자이언트짐 2호점 안내", desc: "주소 · 주차 · 플레이스", body: GYM2 },
+  { name: "인포크링크", desc: "프로필 링크 모음", body: "https://link.inpock.co.kr/naf" },
+  { name: "무료 평생구독 랜딩", desc: "피트니스경영신문 구독 신청", body: SITE + "/subscribe" },
+  { name: "1% 트레이너 컨설팅", desc: "컨설팅 · 교육 신청", body: SITE + "/academy" },
+].filter(Boolean);
