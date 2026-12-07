@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   UserPlus, ChevronRight, Search, AlertCircle, Dumbbell, Clock, XCircle,
-  CheckSquare, Square, CalendarPlus, X, UserX,
+  CheckSquare, Square, CalendarPlus, X, UserX, Plus, Pencil,
 } from "lucide-react";
 import { differenceInDays } from "date-fns";
 import { toast } from "sonner";
@@ -185,6 +185,10 @@ export default function Members() {
               <Button size="sm" variant="outline" onClick={() => setSelectMode(true)} className="gap-1.5">
                 <CheckSquare className="h-4 w-4" />
                 선택
+              </Button>
+              <Button size="sm" onClick={() => setLocation("/members/new")} className="gap-1.5">
+                <Plus className="h-4 w-4" />
+                회원 등록
               </Button>
               <Button size="sm" onClick={() => setLocation("/members/re-register")} className="gap-1.5">
                 <UserPlus className="h-4 w-4" />
@@ -449,7 +453,14 @@ export default function Members() {
                     </div>
                   </div>
                   {!selectMode && (
-                    <div className="flex items-center shrink-0 ml-2">
+                    <div className="flex items-center gap-1 shrink-0 ml-2">
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setLocation(`/members/${member.id}/edit`); }}
+                        className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        수정
+                      </button>
                       <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </div>
                   )}
