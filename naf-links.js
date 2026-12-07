@@ -11,21 +11,31 @@ const OPS = ext(process.env.NAF_OPS_URL);
 const NOTION = ext(process.env.NAF_NOTION_URL);
 const SUB_SHEET = ext(process.env.NAF_SUB_SHEET_URL);
 
-// 상담관리는 운영시스템과 같은 사이트의 /leads 입니다. 운영시스템 주소를 바꾸면 함께 따라갑니다.
-const OPS_LEADS = (() => {
+// 운영시스템 하위 화면들의 주소를 만듭니다. 링크만 걸 뿐 데이터는 주고받지 않습니다.
+// 운영시스템 주소(NAF_OPS_URL)를 바꾸면 아래가 전부 따라갑니다.
+const opsPath = (p) => {
   if (!OPS) return null;
   try {
-    const u = new URL("/leads", OPS);
+    const u = new URL(p, OPS);
     return u.protocol === "https:" ? u.href : null;
   } catch { return null; }
-})();
+};
+const OPS_LEADS = opsPath("/leads");
+const OPS_MEMBERS = opsPath("/members");
+const OPS_MEMBER_NEW = opsPath("/members/new");
+const OPS_SCHEDULE = opsPath("/schedule");
+const OPS_REVENUE = opsPath("/revenue");
 
 export const NAF_GROUPS = [
   {
     title: "운영",
     items: [
-      OPS && { name: "통합 운영시스템", desc: "회원 관리", href: OPS, pin: 1 },
+      OPS && { name: "통합 운영시스템", desc: "운영시스템 전체 화면", href: OPS, pin: 1 },
       OPS_LEADS && { name: "상담관리", desc: "상담 대기 · 등록 현황", href: OPS_LEADS, pin: 2 },
+      OPS_MEMBERS && { name: "회원 관리", desc: "회원 목록 · 조회", href: OPS_MEMBERS },
+      OPS_MEMBER_NEW && { name: "신규 회원 등록", desc: "회원 새로 등록하기", href: OPS_MEMBER_NEW },
+      OPS_SCHEDULE && { name: "스케줄 관리", desc: "수업 일정 · 예약", href: OPS_SCHEDULE },
+      OPS_REVENUE && { name: "장부 관리", desc: "매출 · 정산 현황", href: OPS_REVENUE },
       { name: "FIT STEP 어드민", desc: "서비스별 사용 현황·설정", href: "/admin", lock: true },
     ],
   },
