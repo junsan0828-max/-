@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import {
   LayoutDashboard, Users, Dumbbell, LogOut, Bell,
   UserCog, Settings, User, ClipboardCheck, Download, X, ChevronLeft,
-  TrendingUp, Megaphone, UserPlus, ListChecks, BookOpen, Menu, ExternalLink, ClipboardList, ClipboardPlus, UsersRound, Database, PenLine, CalendarDays,
+  TrendingUp, Megaphone, UserPlus, ListChecks, BookOpen, Menu, ExternalLink, ClipboardList, ClipboardPlus, UsersRound, Database, PenLine, CalendarDays, DoorOpen,
 } from "lucide-react";
 import Logo from "./Logo";
 import NoticeLoginPopup from "./NoticeLoginPopup";
@@ -87,6 +87,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { path: "/pt-assignment", label: "PT 회원 배정", icon: Dumbbell },
     { path: "/work-management", label: "업무 관리", icon: ClipboardList },
     { path: "/consultant-records", label: "데이터 기록", icon: PenLine },
+    { path: "/access", label: "출입 현황", icon: DoorOpen },
   ];
 
   const trainerNavItems = [
