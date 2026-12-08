@@ -878,11 +878,13 @@ async function initDatabase() {
     await pool.query(`DELETE FROM gym_plus_point_claims WHERE "createdAt" < $1`, [pointCutoff]);
     await pool.query(`DELETE FROM gym_plus_point_charge_requests WHERE "createdAt" < $1`, [pointCutoff]);
     await pool.query(`DELETE FROM gym_plus_point_extension_requests WHERE "createdAt" < $1`, [pointCutoff]);
-    // 잔액 재계산: 남아있는 로그 기준으로 각 회원 포인트 합산
+    // 잔액 재계산: 가장 최근 로그의 balanceAfter 사용 (amount 부호 무관)
     await pool.query(`
       UPDATE gym_plus_members SET points = COALESCE((
-        SELECT SUM(amount) FROM gym_plus_point_logs WHERE "gymPlusMemberId" = gym_plus_members.id
-      ), 0)
+        SELECT "balanceAfter" FROM gym_plus_point_logs
+        WHERE "gymPlusMemberId" = gym_plus_members.id
+        ORDER BY "createdAt" DESC LIMIT 1
+      ), gym_plus_members.points)
     `);
     console.log("✅ 포인트 정리 완료: 2026-08 이전 기록 삭제 & 잔액 재계산");
   }

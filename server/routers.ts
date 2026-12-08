@@ -6600,12 +6600,22 @@ const kioskRouter = t.router({
         throw new TRPCError({ code: "BAD_REQUEST", message: `포인트가 부족합니다. 현재 ${currentPoints}P` });
       }
       const newBalance = currentPoints - input.amount;
-      await pool.query(`UPDATE gym_plus_members SET points = $1 WHERE id = $2`, [newBalance, row.id]);
-      await pool.query(
-        `INSERT INTO gym_plus_point_logs ("gymPlusMemberId", type, amount, "balanceAfter", reason, "createdAt")
-         VALUES ($1, 'use', $2, $3, $4, now()::text)`,
-        [row.id, input.amount, newBalance, `키오스크 포인트 사용 (${input.amount}원)`]
-      );
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(`UPDATE gym_plus_members SET points = $1 WHERE id = $2`, [newBalance, row.id]);
+        await client.query(
+          `INSERT INTO gym_plus_point_logs ("gymPlusMemberId", type, amount, "balanceAfter", reason, "createdAt")
+           VALUES ($1, 'use', $2, $3, $4, now()::text)`,
+          [row.id, -input.amount, newBalance, `키오스크 포인트 사용 (${input.amount}원)`]
+        );
+        await client.query("COMMIT");
+      } catch (e) {
+        await client.query("ROLLBACK");
+        throw e;
+      } finally {
+        client.release();
+      }
       return { name: row.name, amount: input.amount, balanceAfter: newBalance };
     }),
 
