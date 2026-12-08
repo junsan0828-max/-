@@ -73,7 +73,7 @@ export default function SubscriberGate({ children }: { children: ReactNode }) {
         </p>
 
         <form onSubmit={submit} style={{ marginTop: 18 }}>
-          <label htmlFor="sub-contact" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#0f172a", marginBottom: 8 }}>
+          <label htmlFor="sub-contact" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#0f172a", marginBottom: 8, wordBreak: "keep-all" }}>
             <Lock size={13} /> 평생구독 신청 시 입력한 이메일 또는 연락처
           </label>
           <input
@@ -119,7 +119,7 @@ export default function SubscriberGate({ children }: { children: ReactNode }) {
         >
           <Gift size={16} /> 무료 평생구독 신청하기
         </a>
-        <p style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, margin: "12px 0 0", fontSize: 12, color: "#8593ab" }}>
+        <p style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 5, margin: "12px 0 0", fontSize: 12, color: "#8593ab", wordBreak: "keep-all", textAlign: "center" }}>
           <CheckCircle2 size={13} /> 한 번 인증하면 이 기기에서는 다시 묻지 않습니다.
         </p>
       </div>
