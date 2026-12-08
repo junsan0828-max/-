@@ -50,78 +50,54 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const isAdmin = user?.role === "admin";
 
-  const JOB_LABELS: Record<string, string> = {
-    "퍼스널트레이너": "STEPER",
-    "필라테스강사": "STEPER",
-    "트레이너 준비생": "STEPER",
-    "센터 운영자": "STEPER",
-    "프리랜서": "STEPER",
-    "학생": "STEPER",
-  };
-  const jobLabel = isAdmin ? "운영자" : (JOB_LABELS[(user as any)?.jobType ?? ""] ?? "STEPER");
+  const jobLabel = isAdmin ? "운영자" : "트레이너";
 
   const adminNavItems = [
     { path: "/", label: "운영 현황", icon: LayoutDashboard },
-    { path: "/admin/trainers", label: "STEPER 관리", icon: ShieldCheck },
+    { path: "/admin/trainers", label: "트레이너 관리", icon: ShieldCheck },
     { path: "/admin/plans", label: "플랜 관리", icon: CreditCard },
     { path: "/admin/points", label: "포인트 관리", icon: Coins },
     { path: "/admin/notices", label: "공지/배너", icon: Bell },
     { path: "/admin/fit-step-plus", label: "FIT STEP+", icon: Zap },
     { path: "/academy", label: "성장아카데미 관리", icon: GraduationCap },
-    { path: "/workshop", label: "STEPER 기능 관리", icon: Wrench },
+    { path: "/workshop", label: "트레이너 기능 관리", icon: Wrench },
     { path: "/admin/sequence-review", label: "시퀀스 검토 관리", icon: Layers },
     { path: "/admin/feedback", label: "작업/오류 데이터", icon: ClipboardList },
   ];
 
-  // 성격이 비슷한 메뉴끼리 묶어서 사이드바에 그룹 헤더로 표시
+  // 사이드바(데스크탑): 핵심 메뉴만 표시, 나머지는 /menu 에서
   const trainerNavGroups = [
     { items: [
-      { path: "/", label: "대시보드", icon: LayoutDashboard },
+      { path: "/", label: "홈", icon: LayoutDashboard },
     ] },
     { label: "회원 운영", items: [
       { path: "/pt", label: "회원 관리", icon: Dumbbell },
       { path: "/schedule", label: "스케줄 관리", icon: CalendarDays },
-      { path: "/sessions", label: "수업 일지", icon: BookOpen },
       { path: "/leads", label: "상담 관리", icon: UserPlus },
-      ...(isFeatureActive("booking") ? [{ path: "/booking", label: "예약 관리", icon: CalendarCheck }] : []),
       { path: "/settlement", label: "성장분석실", icon: TrendingUp },
     ] },
-    { label: "브랜딩 & 콘텐츠", items: [
-      ...(isFeatureActive("brand_page") ? [{ path: "/brand-page", label: "브랜드 페이지", icon: Globe }] : []),
-
-      ...(isFeatureActive("fitstep_plus") ? [{ path: "/fitstep-plus-manage", label: "FIT STEP+", icon: Wrench }] : []),
-    ] },
-    { label: "성장", items: [
-      { path: "/sequences", label: "시퀀스 랩", icon: Layers },
-      { path: "/academy", label: "성장 아카데미", icon: GraduationCap },
-      ...(isReviewer ? [{ path: "/admin/sequence-review", label: "시퀀스 검토 관리", icon: Layers }] : []),
-    ] },
-    { label: "계정", items: [
+    { label: "더 보기", items: [
+      { path: "/menu", label: "전체 메뉴", icon: Menu },
       { path: "/profile", label: "내 프로필", icon: User },
-      { path: "/feedback", label: "작업/오류 수정", icon: MessageSquarePlus },
+      ...(isReviewer ? [{ path: "/admin/sequence-review", label: "시퀀스 검토 관리", icon: Layers }] : []),
     ] },
   ];
 
   const navGroups = (isAdmin ? [{ items: adminNavItems }] : trainerNavGroups).filter(g => g.items.length > 0);
 
-  // 모바일 하단 탭. 수업은 회원 안의 동작이라 따로 두지 않는다.
-  // "기능"(전체 기능)이 FIT STEP의 차별점이자 나머지 메뉴 진입점 역할을 겸한다.
-  // path가 없는 탭은 사이드바 오버레이를 여는 용도.
+  // 모바일 하단 탭 — 4개만 유지
   const bottomTabs: { path?: string; label: string; icon: typeof LayoutDashboard }[] = isAdmin
     ? [
         { path: "/", label: "현황", icon: LayoutDashboard },
-        { path: "/admin/trainers", label: "STEPER", icon: ShieldCheck },
+        { path: "/admin/trainers", label: "트레이너", icon: ShieldCheck },
         { path: "/admin/notices", label: "공지", icon: Bell },
-        { path: "/workshop", label: "기능", icon: Wrench },
         { label: "전체", icon: Menu },
       ]
     : [
         { path: "/", label: "홈", icon: LayoutDashboard },
         { path: "/pt", label: "회원", icon: Dumbbell },
-        { path: "/leads", label: "상담", icon: UserPlus },
-        { path: "/settlement", label: "매출", icon: TrendingUp },
-        { path: "/features", label: "기능", icon: Wrench },
-        { label: "전체", icon: Menu },
+        { path: "/schedule", label: "스케줄", icon: CalendarDays },
+        { path: "/menu", label: "전체", icon: Menu },
       ];
 
   const isActive = (path: string) => {
@@ -267,7 +243,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             return (
               <button
                 key={tab.label}
-                onClick={() => { if (tab.path) { setSidebarOpen(false); setLocation(tab.path); } else { setSidebarOpen(true); } }}
+                onClick={() => { setSidebarOpen(false); if (tab.path) setLocation(tab.path); else setSidebarOpen(true); }}
                 className={`flex-1 min-w-0 flex flex-col items-center gap-0.5 py-2 transition-colors ${
                   active ? "text-primary" : "text-muted-foreground"
                 }`}

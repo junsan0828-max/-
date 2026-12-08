@@ -395,7 +395,8 @@ function QuickAskCard({ trainerName, onNavigate }: { trainerName: string; onNavi
   const [busy, setBusy] = useState(false);
   const [chipsOpen, setChipsOpen] = useState(false);
   const utils = trpc.useUtils();
-  const todayStr = new Date().toISOString().split("T")[0];
+  const _qaDate = new Date();
+  const todayStr = `${_qaDate.getFullYear()}-${String(_qaDate.getMonth()+1).padStart(2,"0")}-${String(_qaDate.getDate()).padStart(2,"0")}`;
   const yearMonth = todayStr.slice(0, 7);
 
   const createMemberMutation = trpc.members.create.useMutation();
@@ -904,7 +905,7 @@ function AdminDashboard() {
       </div>
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: "가입 STEPER", value: `${stats?.totalTrainers ?? 0}명`, icon: ShieldCheck, color: "text-blue-400" },
+          { label: "가입 트레이너", value: `${stats?.totalTrainers ?? 0}명`, icon: ShieldCheck, color: "text-blue-400" },
           { label: "누적 회원", value: `${stats?.totalMembers ?? 0}명`, icon: Users, color: "text-green-400" },
           { label: "누적 수업", value: `${stats?.totalSessions ?? 0}회`, icon: Dumbbell, color: "text-purple-400" },
         ].map((card) => (
@@ -922,12 +923,12 @@ function AdminDashboard() {
       <Card className="bg-card border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-primary" />가입 STEPER
+            <ShieldCheck className="h-4 w-4 text-primary" />가입 트레이너
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
           {!trainerList || trainerList.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-6">가입된 STEPER가 없습니다.</p>
+            <p className="text-sm text-muted-foreground text-center py-6">가입된 트레이너가 없습니다.</p>
           ) : (
             trainerList.map((t) => (
               <button key={t.id} onClick={() => setLocation(`/admin/trainers/${t.id}`)}
@@ -1267,7 +1268,8 @@ function TrainerDashboard() {
   });
   const [allFeaturesOpen, setAllFeaturesOpen] = useState(false);
   const featureListOpen = featuresOnly || allFeaturesOpen;
-  const todayStr = new Date().toISOString().split("T")[0];
+  const _td = new Date();
+  const todayStr = `${_td.getFullYear()}-${String(_td.getMonth()+1).padStart(2,"0")}-${String(_td.getDate()).padStart(2,"0")}`;
   const currentYearMonth = todayStr.slice(0, 7);
   const { data: todayAttendanceList } = trpc.attendanceChecks.listByDate.useQuery(
     { date: todayStr }, { enabled: todayModalOpen }
@@ -1293,8 +1295,23 @@ function TrainerDashboard() {
     if (PAGE_FEATURE_ROUTES[featureId]) { setLocation(PAGE_FEATURE_ROUTES[featureId]); return; }
     setInfoFeatureId(featureId);
   };
-  const trainerName = (user as any)?.trainerName ?? (user as any)?.username ?? "스테퍼";
+  const trainerName = (user as any)?.trainerName ?? (user as any)?.username ?? "트레이너";
   const recentMembers = allMembers?.slice(0, 5) ?? [];
+
+  function handleCopyRenewal() {
+    const members = lowSessions ?? [];
+    if (members.length === 0) {
+      toast.info("재등록 안내가 필요한 회원이 없어요.");
+      return;
+    }
+    const lines = members.map(m => `• ${m.name}: ${m.totalSessions - m.usedSessions}회 남음`).join("\n");
+    const msg = `[재등록 안내]\n잔여 수업권이 얼마 남지 않은 회원입니다.\n─────────────\n${lines}\n─────────────\n재등록 문의 환영합니다 😊`;
+    navigator.clipboard.writeText(msg).then(() => {
+      toast.success(`${members.length}명의 재등록 안내 문자를 복사했어요.`);
+    }).catch(() => {
+      toast.error("복사에 실패했어요.");
+    });
+  }
 
   const step1Done = (leadsData?.length ?? 0) >= 1;
   const step2Done = (stats?.totalMembers ?? 0) >= 1;
@@ -1322,6 +1339,55 @@ function TrainerDashboard() {
             스케줄
           </button>
         </div>
+
+        {/* 원버튼 3개 */}
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            onClick={() => setTodayModalOpen(true)}
+            className="flex flex-col items-center gap-1.5 p-3.5 rounded-2xl bg-primary text-primary-foreground active:scale-95 transition-transform"
+          >
+            <ClipboardCheck className="h-5 w-5" />
+            <span className="text-[11px] font-semibold leading-tight text-center">수업<br/>완료</span>
+          </button>
+          <button
+            onClick={() => setRegisterTypeOpen(true)}
+            className="flex flex-col items-center gap-1.5 p-3.5 rounded-2xl bg-card border border-border active:scale-95 transition-transform"
+          >
+            <UserPlus className="h-5 w-5 text-indigo-500" />
+            <span className="text-[11px] font-semibold text-muted-foreground leading-tight text-center">회원<br/>등록</span>
+          </button>
+          <button
+            onClick={handleCopyRenewal}
+            className="relative flex flex-col items-center gap-1.5 p-3.5 rounded-2xl bg-card border border-border active:scale-95 transition-transform"
+          >
+            <RefreshCw className="h-5 w-5 text-cyan-500" />
+            <span className="text-[11px] font-semibold text-muted-foreground leading-tight text-center">재등록<br/>안내복사</span>
+            {(lowSessions?.length ?? 0) > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] bg-red-500 text-white text-[10px] font-semibold rounded-full flex items-center justify-center px-1 border-2 border-background">
+                {lowSessions!.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* 0명 온보딩 카드 */}
+        {(stats?.totalMembers ?? 0) === 0 && (
+          <div className="rounded-2xl border-2 border-dashed border-primary/30 p-6 text-center space-y-3">
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
+              <UserPlus className="h-7 w-7 text-primary" />
+            </div>
+            <div>
+              <p className="text-base font-bold">첫 회원을 등록해보세요</p>
+              <p className="text-xs text-muted-foreground mt-1">이름·연락처·총 횟수 3가지만 입력하면 10초 완성</p>
+            </div>
+            <button
+              onClick={() => setRegisterTypeOpen(true)}
+              className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm active:scale-95 transition-transform"
+            >
+              + 첫 회원 10초 등록하기
+            </button>
+          </div>
+        )}
 
         {/* 작성 중인 회원 등록 (중간 이탈분) */}
         {draft && (

@@ -46,6 +46,7 @@ import AdminSequenceReviewDetail from "./pages/AdminSequenceReviewDetail";
 import ImportDiet from "./pages/ImportDiet";
 import SalesBookPublic from "./pages/SalesBook";
 import GrowthStats from "./pages/GrowthStats";
+import MenuPage from "./pages/MenuPage";
 import Layout from "./components/Layout";
 import FitStepPlusLogin from "./pages/fit-step-plus/FitStepPlusLogin";
 import FitStepPlusLayout from "./pages/fit-step-plus/FitStepPlusLayout";
@@ -204,7 +205,8 @@ function App() {
           <Route path="/workshop">
             {() => (user?.role === "admin" ? <Workshop /> : <Redirect to="/features" />)}
           </Route>
-          <Route path="/features">{() => <Dashboard />}</Route>
+          <Route path="/features">{() => <Redirect to="/menu" replace />}</Route>
+          <Route path="/menu">{() => <MenuPage />}</Route>
           <Route path="/sequences/library/:id">
             {(params) => <SequenceDetail sequenceId={parseInt(params.id!)} />}
           </Route>
