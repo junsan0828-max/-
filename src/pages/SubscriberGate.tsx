@@ -67,8 +67,8 @@ export default function SubscriberGate({ children }: { children: ReactNode }) {
         <h1 style={{ margin: "10px 0 6px", fontSize: 21, lineHeight: 1.35, color: "#0b1f44", letterSpacing: "-.02em" }}>
           평생구독자 전용 도구
         </h1>
-        <p style={{ margin: "0 0 4px", fontSize: 14, lineHeight: 1.6, color: "#5b6b86" }}>
-          무료 평생구독을 신청하신 분께 열려 있는 화면입니다.
+        <p style={{ margin: "0 0 4px", fontSize: 14, lineHeight: 1.6, color: "#5b6b86", wordBreak: "keep-all", overflowWrap: "break-word" }}>
+          무료 평생구독 신청자 전용 화면입니다.
           <br />체형 분석 라인 드로잉과 전자 회원 계약서를 그대로 쓰실 수 있습니다.
         </p>
 
@@ -83,7 +83,8 @@ export default function SubscriberGate({ children }: { children: ReactNode }) {
             autoComplete="email"
             value={value}
             onChange={(e) => { setValue(e.target.value); if (error) setError(""); }}
-            placeholder="예) hong@naver.com 또는 010-1234-5678"
+            placeholder="이메일 또는 010-1234-5678"
+            className="placeholder:text-sm placeholder:text-[#8593ab]"
             disabled={busy}
             style={{
               width: "100%", height: 46, padding: "0 14px", fontSize: 16, color: "#0f172a",
