@@ -59,6 +59,7 @@ export const NAF_GROUPS = [
     items: [
       { name: "피트니스경영신문", desc: "독자 화면 · 기사 확인", href: "https://ifk.co.kr" },
       { name: "신문사 관리자", desc: "기사 · 게시판 관리 (/nad)", href: "https://ifk.co.kr/nad/" },
+      { name: "인포크링크", desc: "프로필 링크 모음 (고객이 보는 화면)", href: "https://link.inpock.co.kr/naf" },
       { name: "인포크링크 관리자", desc: "구독 신청 링크 · 폼 관리", href: "https://link.inpock.co.kr/admin" },
       { name: "무료 평생구독 랜딩페이지", desc: "피트니스경영신문 구독 신청 받기", href: "/subscribe" },
       SUB_SHEET && { name: "평생구독 신청자 시트", desc: "신청자 명단 · 계정 발급 현황", href: SUB_SHEET },
