@@ -53,6 +53,7 @@ import AccessManagement from "./pages/AccessManagement";
 import KioskCheckin from "./pages/KioskCheckin";
 import TransferPage from "./pages/TransferPage";
 import RefundContractPage from "./pages/RefundContractPage";
+import MemberContractPage from "./pages/MemberContractPage";
 import TrainingManual, { TrainingManualWrite, TrainingManualDetail } from "./pages/TrainingManual";
 import MemberReRegister from "./pages/MemberReRegister";
 import WorkManagementPage from "./pages/WorkManagement";
@@ -145,6 +146,10 @@ function App() {
   const transferMatch = window.location.pathname.match(/^\/transfer\/([^/]+)$/);
   if (transferMatch) {
     return <TransferPage token={transferMatch[1]} />;
+  }
+  const memberContractMatch = window.location.pathname.match(/^\/contract\/([^/]+)$/);
+  if (memberContractMatch) {
+    return <MemberContractPage token={memberContractMatch[1]} />;
   }
   const refundMatch = window.location.pathname.match(/^\/refund\/([^/]+)$/);
   if (refundMatch) {

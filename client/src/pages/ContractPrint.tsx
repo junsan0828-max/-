@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-const CONTRACT_TERMS = `제1조 (목적)
+export const CONTRACT_TERMS = `제1조 (목적)
 본 약관은 자이언트짐(이하 "센터")이 제공하는 피트니스 서비스 이용에 관한 제반 사항을 규정함을 목적으로 합니다.
 
 제2조 (회원의 의무)
@@ -31,7 +31,7 @@ const CONTRACT_TERMS = `제1조 (목적)
 ② 센터 시설물을 고의로 파손한 경우
 ③ 본 약관을 위반한 경우`;
 
-const PRIVACY_TERMS = `수집하는 개인정보 항목
+export const PRIVACY_TERMS = `수집하는 개인정보 항목
 - 필수항목: 성명, 연락처, 성별, 생년월일
 - 선택항목: 이메일 주소, 건강 정보(운동 목적, 부상 이력 등)
 
@@ -59,7 +59,7 @@ const PRIVACY_TERMS = `수집하는 개인정보 항목
 귀하는 개인정보 제공에 동의하지 않을 권리가 있습니다.
 단, 동의 거부 시 정상적인 서비스 이용이 제한될 수 있습니다.`;
 
-const MARKETING_TERMS = `광고성 정보 수신 및 활용 동의 (선택)
+export const MARKETING_TERMS = `광고성 정보 수신 및 활용 동의 (선택)
 
 수집 항목: 성명, 연락처, 이메일
 

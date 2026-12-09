@@ -30,7 +30,7 @@ const itemTypeLabels: Record<string, string> = {
   locker: "락커",
 };
 
-function SignatureCanvas({ onSigned }: { onSigned: (dataUrl: string) => void }) {
+export function SignatureCanvas({ onSigned }: { onSigned: (dataUrl: string) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);

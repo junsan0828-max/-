@@ -137,6 +137,44 @@ app.get("/api/transfer/:token", async (req, res) => {
   }
 });
 
+// 회원 이용계약서 전자서명 (토큰 기반, 인증 불필요)
+app.get("/api/member-contract/:token", async (req, res) => {
+  try {
+    const r = await pool.query('SELECT * FROM member_contracts WHERE token = $1', [req.params.token]);
+    const c = r.rows[0];
+    if (!c) return res.status(404).json({ error: "계약서를 찾을 수 없습니다" });
+    if (!c.viewedAt) await pool.query('UPDATE member_contracts SET "viewedAt" = $1 WHERE id = $2', [new Date().toISOString(), c.id]);
+    const { signatureData, ...safe } = c;
+    return res.json({ ...safe, signed: !!signatureData });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "오류" });
+  }
+});
+
+app.post("/api/member-contract/:token/sign", async (req, res) => {
+  try {
+    const { signatureDataUrl, agreedMarketing } = req.body ?? {};
+    if (typeof signatureDataUrl !== "string" || !signatureDataUrl.startsWith("data:image/png;base64,") || signatureDataUrl.length > 500_000) {
+      return res.status(400).json({ error: "서명 데이터가 올바르지 않습니다" });
+    }
+    const r = await pool.query('SELECT * FROM member_contracts WHERE token = $1', [req.params.token]);
+    const c = r.rows[0];
+    if (!c) return res.status(404).json({ error: "계약서를 찾을 수 없습니다" });
+    if (c.status === "signed" || c.status === "auto_signed") return res.status(409).json({ error: "이미 처리된 계약서입니다" });
+    const now = new Date().toISOString();
+    await pool.query(
+      'UPDATE member_contracts SET status = $1, "signedAt" = $2, "signMethod" = $3, "signatureData" = $4, "agreedMarketing" = $5 WHERE id = $6',
+      ["signed", now, "self", signatureDataUrl, !!agreedMarketing, c.id]
+    );
+    await pool.query('UPDATE members SET "signatureDataUrl" = $1 WHERE id = $2', [signatureDataUrl, c.memberId]);
+    return res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "오류" });
+  }
+});
+
 // 프론트엔드 정적 파일 서빙
 const clientDistPath = path.join(process.cwd(), "client", "dist");
 if (fs.existsSync(clientDistPath)) {
@@ -170,6 +208,28 @@ async function initDatabase() {
   console.log("🔧 DB 초기화 중...");
 
   const tables = [
+    `CREATE TABLE IF NOT EXISTS member_contracts (
+      id SERIAL PRIMARY KEY,
+      token TEXT NOT NULL UNIQUE,
+      "memberId" INTEGER NOT NULL,
+      "revenueEntryId" INTEGER UNIQUE,
+      "memberName" TEXT NOT NULL,
+      "memberPhone" TEXT,
+      "branchId" INTEGER,
+      "programDetail" TEXT,
+      amount INTEGER NOT NULL DEFAULT 0,
+      "paymentMethod" TEXT,
+      "startDate" TEXT,
+      "endDate" TEXT,
+      status TEXT NOT NULL DEFAULT 'pending',
+      "sentAt" TEXT,
+      "viewedAt" TEXT,
+      "signedAt" TEXT,
+      "signMethod" TEXT,
+      "signatureData" TEXT,
+      "agreedMarketing" BOOLEAN NOT NULL DEFAULT FALSE,
+      "createdAt" TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
       username TEXT NOT NULL UNIQUE,
