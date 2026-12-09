@@ -217,8 +217,7 @@ export default function MemberContractPage({ token }: { token: string }) {
             <div className="bg-white border rounded-lg p-4 text-xs whitespace-pre-wrap leading-relaxed space-y-4">
               <div>{CONTRACT_TERMS}</div>
               <div>{AUTO_CONSENT_TERMS}</div>
-              <div><b>[개인정보 수집·이용 동의]</b>{"
-"}{PRIVACY_TERMS}</div>
+              <div><b>[개인정보 수집·이용 동의]</b>{"\n"}{PRIVACY_TERMS}</div>
               {data.signatureData && (
                 <div className="text-sm">
                   <p>회원 서명 ({fmtDate(data.signedAt)})</p>
