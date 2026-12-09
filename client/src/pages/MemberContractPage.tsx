@@ -17,6 +17,8 @@ type MemberContract = {
   signMethod: string | null;
   signed: boolean;
   agreedMarketing: boolean;
+  signatureData: string | null;
+  expiresAt: string;
 };
 
 function SignatureCanvas({ onSigned }: { onSigned: (dataUrl: string) => void }) {
@@ -143,10 +145,12 @@ export default function MemberContractPage({ token }: { token: string }) {
   const [agreed, setAgreed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showFull, setShowFull] = useState(false);
+  const [expired, setExpired] = useState(false);
 
   async function load() {
     try {
       const r = await fetch(`/api/member-contract/${token}`);
+      if (r.status === 410) { setExpired(true); return; }
       if (!r.ok) throw new Error("계약서를 찾을 수 없습니다.");
       setData(await r.json());
     } catch (e: any) {
@@ -175,11 +179,13 @@ export default function MemberContractPage({ token }: { token: string }) {
   }
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-500">로딩 중...</div>;
+  if (expired) return <div className="min-h-screen flex items-center justify-center p-6 text-center text-gray-600 text-sm">계약서 저장 기간(7일)이 지나 더 이상 열 수 없습니다.<br />사본이 필요하시면 센터로 문의해 주세요.</div>;
   if (error || !data) return <div className="min-h-screen flex items-center justify-center text-gray-500">{error ?? "계약서를 찾을 수 없습니다."}</div>;
 
   const done = data.status === "signed" || data.status === "auto_signed";
   const base = data.sentAt ? new Date(data.sentAt) : new Date();
   const deadline = new Date(base.getTime() + AUTO_SIGN_DAYS * 86400000).toLocaleDateString("ko-KR");
+  const expiresLabel = new Date(data.expiresAt).toLocaleDateString("ko-KR");
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 text-gray-800">
@@ -187,6 +193,11 @@ export default function MemberContractPage({ token }: { token: string }) {
         <div className="text-center py-4">
           <p className="text-lg font-bold">자이언트짐</p>
           <h1 className="text-xl font-bold mt-1">회원 이용계약서</h1>
+        </div>
+
+        <style>{`@media print { .no-print { display: none !important; } }`}</style>
+        <div className="no-print bg-red-50 border border-red-300 rounded-lg p-3 text-sm text-red-800 text-center">
+          <b>계약서를 꼭 저장해 주세요.</b><br />저장하지 않으면 {expiresLabel} 이후 이 링크가 사라져 계약서를 다시 볼 수 없습니다.
         </div>
 
         <div className="bg-white border rounded-lg p-4 text-sm space-y-1">
@@ -197,11 +208,29 @@ export default function MemberContractPage({ token }: { token: string }) {
         </div>
 
         {done ? (
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800 text-center">
-            {data.status === "signed"
-              ? `전자서명이 완료되었습니다. (${fmtDate(data.signedAt)})`
-              : `안내 기간(${AUTO_SIGN_DAYS}일) 내 이의가 없어 동의한 것으로 처리되었습니다. (${fmtDate(data.signedAt)})`}
-          </div>
+          <>
+            <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-800 text-center">
+              {data.status === "signed"
+                ? `전자서명이 완료되었습니다. (${fmtDate(data.signedAt)})`
+                : `안내 기간(${AUTO_SIGN_DAYS}일) 내 이의가 없어 동의한 것으로 처리되었습니다. (${fmtDate(data.signedAt)})`}
+            </div>
+            <div className="bg-white border rounded-lg p-4 text-xs whitespace-pre-wrap leading-relaxed space-y-4">
+              <div>{CONTRACT_TERMS}</div>
+              <div>{AUTO_CONSENT_TERMS}</div>
+              <div><b>[개인정보 수집·이용 동의]</b>{"
+"}{PRIVACY_TERMS}</div>
+              {data.signatureData && (
+                <div className="text-sm">
+                  <p>회원 서명 ({fmtDate(data.signedAt)})</p>
+                  <img src={data.signatureData} alt="서명" className="h-20 mt-1 border bg-white" />
+                </div>
+              )}
+            </div>
+            <button onClick={() => window.print()} className="no-print w-full py-3 bg-blue-600 text-white rounded-xl font-medium">
+              계약서 저장 (PDF)
+            </button>
+            <p className="no-print text-xs text-center text-gray-500">누른 뒤 인쇄 화면에서 'PDF로 저장'(또는 '파일에 저장')을 선택하세요.</p>
+          </>
         ) : (
           <>
             <div className="bg-amber-50 border border-amber-300 rounded-lg p-4 text-sm space-y-2">

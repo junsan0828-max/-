@@ -77,9 +77,11 @@ app.get("/api/member-contract/:token", async (req, res) => {
     const r = await pool.query('SELECT * FROM member_contracts WHERE token = $1', [req.params.token]);
     const c = r.rows[0];
     if (!c) return res.status(404).json({ error: "계약서를 찾을 수 없습니다" });
+    const expiresAt = new Date(new Date(c.sentAt ?? c.createdAt).getTime() + 7 * 86400000);
+    if (Date.now() > expiresAt.getTime()) return res.status(410).json({ error: "expired" });
     if (!c.viewedAt) await pool.query('UPDATE member_contracts SET "viewedAt" = $1 WHERE id = $2', [new Date().toISOString(), c.id]);
     const { signatureData, ...safe } = c;
-    return res.json({ ...safe, signed: !!signatureData });
+    return res.json({ ...safe, signed: !!signatureData, signatureData: signatureData ?? null, expiresAt: expiresAt.toISOString() });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "오류" });
@@ -95,6 +97,7 @@ app.post("/api/member-contract/:token/sign", async (req, res) => {
     const r = await pool.query('SELECT * FROM member_contracts WHERE token = $1', [req.params.token]);
     const c = r.rows[0];
     if (!c) return res.status(404).json({ error: "계약서를 찾을 수 없습니다" });
+    if (Date.now() > new Date(c.sentAt ?? c.createdAt).getTime() + 7 * 86400000) return res.status(410).json({ error: "저장 기간이 지난 계약서입니다" });
     if (c.status === "signed" || c.status === "auto_signed") return res.status(409).json({ error: "이미 처리된 계약서입니다" });
     const now = new Date().toISOString();
     await pool.query(
