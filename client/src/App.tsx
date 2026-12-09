@@ -47,6 +47,7 @@ import TrainerSettlement from "./pages/TrainerSettlement";
 import LeadsPage from "./pages/Leads";
 import ContractPrint from "./pages/ContractPrint";
 import Landing from "./pages/Landing";
+import MemberContractPage from "./pages/MemberContractPage";
 import Privacy from "./pages/Privacy";
 import MyWorkPage from "./pages/MyWork";
 import RevenuePage from "./pages/Revenue";
@@ -129,6 +130,12 @@ function App() {
   }
   if (kioskPath === "/consult-kiosk") {
     return <ConsultKioskPage />;
+  }
+
+  // 회원 이용계약서 전자서명 (공개, 토큰 링크)
+  const memberContractMatch = location.match(/^\/contract\/([^/]+)\/?$/);
+  if (memberContractMatch) {
+    return <MemberContractPage token={memberContractMatch[1]} />;
   }
 
   // 랜딩 페이지 (공개) — 비로그인 루트 또는 /landing 직접 접근
