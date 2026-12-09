@@ -179,7 +179,7 @@ export default function MemberContractPage({ token }: { token: string }) {
   }
 
   if (loading) return <div className="min-h-screen flex items-center justify-center text-gray-500">로딩 중...</div>;
-  if (expired) return <div className="min-h-screen flex items-center justify-center p-6 text-center text-gray-600 text-sm">계약서 저장 기간(7일)이 지나 더 이상 열 수 없습니다.<br />사본이 필요하시면 센터로 문의해 주세요.</div>;
+  if (expired) return <div className="min-h-screen flex items-center justify-center p-6 text-center text-gray-600 text-sm">계약서 저장 기간(14일)이 지나 더 이상 열 수 없습니다.<br />사본이 필요하시면 센터로 문의해 주세요.</div>;
   if (error || !data) return <div className="min-h-screen flex items-center justify-center text-gray-500">{error ?? "계약서를 찾을 수 없습니다."}</div>;
 
   const done = data.status === "signed" || data.status === "auto_signed";
