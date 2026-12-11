@@ -3056,6 +3056,27 @@ const gymPlusRouter = t.router({
     }),
 
   // 출석 체크인 (컨디션 + 운동부위 + 주제 + 강도 저장 + 추천 영상 반환)
+  simpleCheckIn: gymPlusProtected.mutation(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    const today = new Date().toISOString().slice(0, 10);
+    const existing = await db.select({ id: gymPlusWorkoutLogs.id })
+      .from(gymPlusWorkoutLogs)
+      .where(and(
+        eq(gymPlusWorkoutLogs.gymPlusMemberId, ctx.gymPlusMemberId),
+        eq(gymPlusWorkoutLogs.logDate, today),
+        sql`${gymPlusWorkoutLogs.title} = '출석체크'`
+      )).limit(1);
+    if (!existing[0]) {
+      await db.insert(gymPlusWorkoutLogs).values({
+        gymPlusMemberId: ctx.gymPlusMemberId,
+        logDate: today,
+        title: "출석체크",
+      });
+    }
+    return { alreadyCheckedIn: !!existing[0] };
+  }),
+
   checkIn: gymPlusProtected
     .input(z.object({
       conditionScore: z.number().min(1).max(5),
