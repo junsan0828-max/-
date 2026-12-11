@@ -1956,15 +1956,16 @@ const revenueRouter = t.router({
 
       const rows = input.branchId ? allRows.filter(r => r.entry.branchId === input.branchId) : allRows;
 
-      const byChannel: Record<string, { channelId: number | null; channelName: string; total: number; count: number }> = {};
+      const byChannel: Record<string, { channelId: number | null; channelName: string; total: number; count: number; newCount: number }> = {};
       for (const row of rows) {
         if (!row.channelName) continue;
         const key = String(row.entry.channelId);
         if (!byChannel[key]) {
-          byChannel[key] = { channelId: row.entry.channelId, channelName: row.channelName, total: 0, count: 0 };
+          byChannel[key] = { channelId: row.entry.channelId, channelName: row.channelName, total: 0, count: 0, newCount: 0 };
         }
         byChannel[key].total += row.entry.paidAmount;
         byChannel[key].count += 1;
+        if (row.entry.subType === "신규") byChannel[key].newCount += 1;
       }
 
       return Object.values(byChannel).sort((a, b) => b.total - a.total);

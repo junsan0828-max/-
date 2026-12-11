@@ -618,7 +618,7 @@ function MarketingTab() {
           id: ch.id, name: ch.name, type: ch.type,
           leads: leadStat?.count ?? 0,
           consulted: leadStat?.consulted ?? 0,
-          registered: leadStat?.registered ?? 0,
+          registered: revData?.count ?? 0,
           revenue: revData?.total ?? 0,
           color: COLORS[i % COLORS.length],
         };
@@ -889,7 +889,7 @@ function MarketingTab() {
               </h3>
               <div className="space-y-2">
                 {channelData.map((ch: any) => {
-                  const convRate = ch.leads > 0 ? Math.round((ch.registered / ch.leads) * 100) : 0;
+                  const convRate = ch.leads > 0 ? Math.round((ch.registered / ch.leads) * 100) : (ch.registered > 0 ? 100 : 0);
                   return (
                     <div key={ch.id} className="bg-card border border-border rounded-xl p-3">
                       <div className="flex items-center gap-2 mb-2">
