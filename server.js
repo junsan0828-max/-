@@ -526,6 +526,130 @@ function getNews() {
   return news.items.length ? Promise.resolve(news.items) : job;
 }
 
+/* ── 평생구독자 인증 (/posture, /contract 잠금) ──
+   '평생구독 신청' 시트의 이메일·휴대폰과 대조합니다. 시트는 60초 캐시합니다.
+   대표님·운영자 계정은 시트에 없어도 통과하며, 추가 계정은 Railway 환경변수로 넣습니다.
+     SUBSCRIBER_OPERATOR_CONTACTS  쉼표로 구분한 이메일·전화 (선택) */
+const SUB_SHEET_ID = "1WtyWTBaVzkZCLEGYMhjlXTJdkacyRNul33N02XcN2M4";
+const SUB_SHEET_GID = "254239194";          // 탭 '평생구독 신청'
+const SUB_TTL = 60 * 1000;                   // 성공 후 다음 갱신까지
+const SUB_MAX_TRIES = 30, SUB_LOCK_MS = 10 * 60 * 1000;
+
+const normEmail = (s) => String(s || "").trim().toLowerCase();
+function normPhone(s) {
+  let d = String(s || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.startsWith("82")) d = "0" + d.slice(2);      // +82 10-1234-5678
+  if (d.length === 10 && d.startsWith("10")) d = "0" + d;
+  return d;
+}
+function parseContact(raw) {
+  const s = String(raw || "").trim();
+  if (!s || s.length > 120) return null;
+  if (s.includes("@")) {
+    const e = s.toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? { email: e, phone: "" } : null;
+  }
+  const phone = normPhone(s);
+  return phone.length >= 9 && phone.length <= 12 ? { email: "", phone } : null;
+}
+
+// 구글 gviz CSV를 그대로 읽습니다. 헤더 이름으로 열을 찾고, 없으면 기본 순서(이름·연락처·이메일)를 씁니다.
+function parseCsv(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function parseSubRows(csv) {
+  const rows = parseCsv(csv);
+  if (!rows.length) return [];
+  const head = rows[0].map((h) => String(h).trim());
+  const find = (...names) => head.findIndex((h) => names.some((n) => h.includes(n)));
+  let iName = find("이름", "성함"), iPhone = find("휴대폰", "연락처", "전화"), iEmail = find("이메일", "메일");
+  if (iEmail < 0 && iPhone < 0) { iName = 1; iPhone = 2; iEmail = 3; }
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const at = (i) => (i >= 0 && r[i] ? String(r[i]) : "");
+    const name = at(iName).trim().slice(0, 30);
+    const email = normEmail(at(iEmail));
+    const phone = normPhone(at(iPhone));
+    if (!email && !phone) continue;                 // 빈 행·안내 행은 건너뜁니다
+    out.push({ name, email, phone });
+  }
+  return out;
+}
+function fetchSubCsv(url = `https://docs.google.com/spreadsheets/d/${SUB_SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SUB_SHEET_GID}`, hop = 0) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { "User-Agent": "FitnessNewsSubscriber/1.0" }, timeout: 8000 }, (res) => {
+      const loc = res.headers.location;
+      if (res.statusCode >= 300 && res.statusCode < 400 && loc && hop < 2) {
+        res.resume();
+        const next = new URL(loc, url);
+        if (next.protocol !== "https:") return reject(new Error("insecure redirect"));
+        return resolve(fetchSubCsv(next.href, hop + 1));
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error("status " + res.statusCode)); }
+      // 시트가 비공개·과부하일 때는 HTML 오류 페이지가 오므로 CSV일 때만 받습니다.
+      if (!/text\/csv/i.test(res.headers["content-type"] || "")) { res.resume(); return reject(new Error("not csv")); }
+      let buf = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => { if (buf.length < 400000) buf += c; });
+      res.on("end", () => resolve(buf));
+    });
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject);
+  });
+}
+let subCache = { rows: [], at: 0 };   // at = 마지막 성공 시각
+let subJob = null;
+function refreshSubRows() {
+  if (!subJob) {
+    subJob = fetchSubCsv()
+      .then(parseSubRows)
+      .then((rows) => { subCache = { rows, at: Date.now() }; return rows; })
+      .catch(() => null)            // 실패하면 마지막 성공 명단을 그대로 씁니다
+      .then(() => { subJob = null; });
+  }
+  return subJob;
+}
+async function getSubRows() {
+  if (!subCache.at || Date.now() - subCache.at >= SUB_TTL) await refreshSubRows();
+  if (!subCache.at) throw new Error("subscriber sheet unavailable");
+  return subCache.rows;
+}
+function operatorContacts() {
+  const base = ["junsan0828@gmail.com", "dreamfitt@naver.com", "01075593111"];
+  const extra = (process.env.SUBSCRIBER_OPERATOR_CONTACTS || "").split(/[,;\s]+/).filter(Boolean);
+  const mail = [], tel = [];
+  for (const c of [...base, ...extra]) {
+    const v = parseContact(c);
+    if (v && v.email) mail.push(v.email);
+    if (v && v.phone) tel.push(v.phone);
+  }
+  return { mail, tel };
+}
+// 명단을 훑어보는 대량 조회를 막기 위한 가벼운 제한 (IP당 10분에 30번)
+const subTries = new Map();
+const subWaitMs = (ip) => { const f = subTries.get(ip); return f && f.until > Date.now() ? f.until - Date.now() : 0; };
+function noteSubMiss(ip) {
+  const now = Date.now();
+  const f = subTries.get(ip) || { n: 0, until: 0 };
+  f.n += 1;
+  if (f.n >= SUB_MAX_TRIES) { f.until = now + SUB_LOCK_MS; f.n = 0; }
+  subTries.set(ip, f);
+  if (subTries.size > 5000) for (const [k, v] of subTries) if (v.until < now) subTries.delete(k);
+}
+
 /* ── 요청 처리 ── */
 async function route(req, res) {
   const p = normPath(req.url);
@@ -544,6 +668,37 @@ async function route(req, res) {
     });
     res.end(req.method === "HEAD" ? undefined : JSON.stringify({ items }));
     return;
+  }
+
+  if (p === "/api/verify-subscriber") {
+    if (req.method !== "POST") {
+      res.writeHead(405, { Allow: "POST", ...SEC_HEADERS }); res.end(); return;
+    }
+    const ip = ipOf(req);
+    const wait = subWaitMs(ip);
+    if (wait) return sendJson(res, 429, { ok: false, message: `시도가 너무 많습니다. ${Math.ceil(wait / 60000)}분 뒤에 다시 시도해 주세요.` });
+    let body = {};
+    try { body = JSON.parse((await readBody(req, 1024)) || "{}"); }
+    catch (e) { return sendJson(res, String(e.message) === "too large" ? 413 : 400, { ok: false, message: "요청을 읽지 못했습니다. 다시 시도해 주세요." }); }
+    const v = parseContact(body && (body.contact ?? body.email ?? body.phone));
+    if (!v) return sendJson(res, 200, { ok: false, code: "input", message: "평생구독 신청 시 입력한 이메일 또는 연락처를 정확히 입력해 주세요." });
+
+    const op = operatorContacts();
+    if ((v.email && op.mail.includes(v.email)) || (v.phone && op.tel.includes(v.phone))) {
+      return sendJson(res, 200, { ok: true, name: "이준산", operator: true });
+    }
+
+    let rows;
+    try { rows = await getSubRows(); }
+    catch { return sendJson(res, 200, { ok: false, code: "sheet", message: "신청 명단을 잠시 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." }); }
+
+    const hit = rows.find((r) => (v.email && r.email === v.email) || (v.phone && r.phone === v.phone));
+    if (hit) {
+      subTries.delete(ip);
+      return sendJson(res, 200, { ok: true, name: hit.name || "", operator: false });
+    }
+    noteSubMiss(ip);
+    return sendJson(res, 200, { ok: false, code: "not_found", message: "평생구독 신청 내역을 찾을 수 없습니다. 먼저 무료 평생구독을 신청해 주세요." });
   }
 
   if (p === "/naf/login") {
