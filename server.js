@@ -527,12 +527,12 @@ function getNews() {
 }
 
 /* ── 평생구독자 인증 (/posture, /contract 잠금) ──
-   '평생구독 신청' 시트의 이메일·휴대폰과 대조합니다. 시트는 60초 캐시합니다.
-   대표님·운영자 계정은 시트에 없어도 통과하며, 추가 계정은 Railway 환경변수로 넣습니다.
+   연락처 하나를 Apps Script(NAF_SHEET_API)로 보내 '평생구독 신청' 명단에 있는지만 묻습니다.
+   명단 자체는 서버로 가져오지 않으므로 스프레드시트는 비공개로 두어야 합니다.
+   예전에는 구글 gviz CSV를 인증 없이 읽었는데, 그러려면 시트를 전체 공개로 열어야 해서
+   신청자 명단이 주소만 알면 누구에게나 보이는 상태였습니다.
+   대표님·운영자 계정은 명단에 없어도 통과하며, 추가 계정은 Railway 환경변수로 넣습니다.
      SUBSCRIBER_OPERATOR_CONTACTS  쉼표로 구분한 이메일·전화 (선택) */
-const SUB_SHEET_ID = "1WtyWTBaVzkZCLEGYMhjlXTJdkacyRNul33N02XcN2M4";
-const SUB_SHEET_GID = "254239194";          // 탭 '평생구독 신청'
-const SUB_TTL = 60 * 1000;                   // 성공 후 다음 갱신까지
 const SUB_MAX_TRIES = 30, SUB_LOCK_MS = 10 * 60 * 1000;
 
 const normEmail = (s) => String(s || "").trim().toLowerCase();
@@ -554,84 +554,12 @@ function parseContact(raw) {
   return phone.length >= 9 && phone.length <= 12 ? { email: "", phone } : null;
 }
 
-// 구글 gviz CSV를 그대로 읽습니다. 헤더 이름으로 열을 찾고, 없으면 기본 순서(이름·연락처·이메일)를 씁니다.
-function parseCsv(text) {
-  const rows = []; let row = [], cell = "", q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) {
-      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
-      else cell += c;
-    } else if (c === '"') q = true;
-    else if (c === ",") { row.push(cell); cell = ""; }
-    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
-    else if (c !== "\r") cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
-function parseSubRows(csv) {
-  const rows = parseCsv(csv);
-  if (!rows.length) return [];
-  const head = rows[0].map((h) => String(h).trim());
-  const find = (...names) => head.findIndex((h) => names.some((n) => h.includes(n)));
-  let iName = find("이름", "성함"), iPhone = find("휴대폰", "연락처", "전화"), iEmail = find("이메일", "메일");
-  if (iEmail < 0 && iPhone < 0) { iName = 1; iPhone = 2; iEmail = 3; }
-  const out = [];
-  for (const r of rows.slice(1)) {
-    const at = (i) => (i >= 0 && r[i] ? String(r[i]) : "");
-    const name = at(iName).trim().slice(0, 30);
-    const email = normEmail(at(iEmail));
-    const phone = normPhone(at(iPhone));
-    if (!email && !phone) continue;                 // 빈 행·안내 행은 건너뜁니다
-    out.push({ name, email, phone });
-  }
-  return out;
-}
-function fetchSubCsv(url = `https://docs.google.com/spreadsheets/d/${SUB_SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SUB_SHEET_GID}`, hop = 0) {
-  return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { "User-Agent": "FitnessNewsSubscriber/1.0" }, timeout: 8000 }, (res) => {
-      const loc = res.headers.location;
-      if (res.statusCode >= 300 && res.statusCode < 400 && loc && hop < 2) {
-        res.resume();
-        const next = new URL(loc, url);
-        if (next.protocol !== "https:") return reject(new Error("insecure redirect"));
-        return resolve(fetchSubCsv(next.href, hop + 1));
-      }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error("status " + res.statusCode)); }
-      // 시트가 비공개·과부하일 때는 HTML 오류 페이지가 오므로 CSV일 때만 받습니다.
-      if (!/text\/csv/i.test(res.headers["content-type"] || "")) { res.resume(); return reject(new Error("not csv")); }
-      let buf = "";
-      res.setEncoding("utf8");
-      res.on("data", (c) => { if (buf.length < 400000) buf += c; });
-      res.on("end", () => resolve(buf));
-    });
-    req.on("timeout", () => req.destroy(new Error("timeout")));
-    req.on("error", reject);
-  });
-}
-let subCache = { rows: [], at: 0 };   // at = 마지막 성공 시각
-let subJob = null;
-function refreshSubRows() {
-  if (!subJob) {
-    subJob = fetchSubCsv()
-      .then(parseSubRows)
-      .then((rows) => { subCache = { rows, at: Date.now() }; return rows; })
-      .catch(() => null)            // 실패하면 마지막 성공 명단을 그대로 씁니다
-      .then(() => { subJob = null; });
-  }
-  return subJob;
-}
-async function getSubRows() {
-  if (!subCache.at || Date.now() - subCache.at >= SUB_TTL) await refreshSubRows();
-  if (!subCache.at) throw new Error("subscriber sheet unavailable");
-  return subCache.rows;
-}
+// 운영자 연락처는 코드에 적지 않습니다. 저장소가 공개라 적어 두면 그대로 노출됩니다.
+// Railway 환경변수 SUBSCRIBER_OPERATOR_CONTACTS 에 쉼표로 구분해 넣습니다.
 function operatorContacts() {
-  const base = ["junsan0828@gmail.com", "dreamfitt@naver.com", "01075593111"];
-  const extra = (process.env.SUBSCRIBER_OPERATOR_CONTACTS || "").split(/[,;\s]+/).filter(Boolean);
+  const listed = (process.env.SUBSCRIBER_OPERATOR_CONTACTS || "").split(/[,;\s]+/).filter(Boolean);
   const mail = [], tel = [];
-  for (const c of [...base, ...extra]) {
+  for (const c of listed) {
     const v = parseContact(c);
     if (v && v.email) mail.push(v.email);
     if (v && v.phone) tel.push(v.phone);
@@ -688,12 +616,12 @@ async function route(req, res) {
       return sendJson(res, 200, { ok: true, name: "이준산", operator: true });
     }
 
-    let rows;
-    try { rows = await getSubRows(); }
-    catch { return sendJson(res, 200, { ok: false, code: "sheet", message: "신청 명단을 잠시 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." }); }
+    // 명단을 통째로 받지 않고 이 연락처가 있는지만 묻습니다.
+    let hit;
+    try { hit = await sheetCall("sub_verify", { contact: v.email || v.phone }); }
+    catch { return sendJson(res, 200, { ok: false, code: "sheet", message: "신청 명단을 잠시 확인하지 못했습니다. 잠시 후 다시 시도해 주세요." }); }
 
-    const hit = rows.find((r) => (v.email && r.email === v.email) || (v.phone && r.phone === v.phone));
-    if (hit) {
+    if (hit && hit.found) {
       subTries.delete(ip);
       return sendJson(res, 200, { ok: true, name: hit.name || "", operator: false });
     }

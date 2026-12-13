@@ -106,6 +106,47 @@ function saveSubscribe(d) {
   return json({ ok: true });
 }
 
+// ── 평생구독자 확인 ───────────────────────────────────────────
+// 연락처 하나를 받아 명단에 있는지만 답합니다. 명단 자체는 시트 밖으로 나가지
+// 않으므로 스프레드시트를 비공개로 두어도 됩니다.
+function subNormEmail(v) { return String(v == null ? "" : v).trim().toLowerCase(); }
+function subNormPhone(v) {
+  var d = String(v == null ? "" : v).replace(/[^0-9]/g, "");
+  if (!d) return "";
+  if (d.indexOf("82") === 0) d = "0" + d.slice(2);
+  if (d.length === 10 && d.indexOf("10") === 0) d = "0" + d;
+  return d;
+}
+
+function subVerify(contact) {
+  var raw = String(contact == null ? "" : contact).trim();
+  if (!raw || raw.length > 120) return json({ ok: true, found: false });
+
+  var wantMail = "", wantTel = "";
+  if (raw.indexOf("@") >= 0) wantMail = subNormEmail(raw);
+  else wantTel = subNormPhone(raw);
+  if (!wantMail && !wantTel) return json({ ok: true, found: false });
+
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SUB_SHEET_NAME);
+  if (!sh || sh.getLastRow() < 2) return json({ ok: true, found: false });
+
+  var cName = nafCol(sh, "이름"), cTel = nafCol(sh, "휴대폰"), cMail = nafCol(sh, "이메일");
+  if (!cTel && !cMail) return json({ ok: true, found: false });
+
+  var last = sh.getLastRow(), width = sh.getLastColumn();
+  var vals = sh.getRange(2, 1, last - 1, width).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var row = vals[i];
+    var mail = cMail ? subNormEmail(row[cMail - 1]) : "";
+    var tel = cTel ? subNormPhone(row[cTel - 1]) : "";
+    if ((wantMail && mail === wantMail) || (wantTel && tel === wantTel)) {
+      var nm = cName ? String(row[cName - 1] || "").trim().slice(0, 30) : "";
+      return json({ ok: true, found: true, name: nm });
+    }
+  }
+  return json({ ok: true, found: false });
+}
+
 // 이메일 열에 같은 주소가 이미 있는지 봅니다.
 function subDuplicate(sh, email) {
   var last = sh.getLastRow();
@@ -133,6 +174,7 @@ function nafApi(d) {
   if (!want || String(d.token || "") !== want) return json({ ok: false, error: "auth" });
   var a = String(d.action || "");
   if (a === "stats") return json({ ok: true, stats: nafStats() });
+  if (a === "sub_verify") return subVerify(d.contact);
   if (a === "todos") return json({ ok: true, todos: nafTodos() });
   if (a === "todo_add") return nafTodoAdd(d.text);
   if (a === "todo_toggle") return nafTodoSet(d.id, "toggle");
@@ -256,7 +298,7 @@ function testNotion() {
 
 // 배포된 코드가 최신인지 바깥에서 확인하는 용도입니다. 코드를 고치면 v를 올립니다.
 function doGet() {
-  return json({ ok: true, service: "consult-sheet", v: 3, tabs: [SHEET_NAME, SUB_SHEET_NAME, NAF_TODO_SHEET] });
+  return json({ ok: true, service: "consult-sheet", v: 4, tabs: [SHEET_NAME, SUB_SHEET_NAME, NAF_TODO_SHEET] });
 }
 
 // 셀 수식 실행 방지 + 길이 제한
