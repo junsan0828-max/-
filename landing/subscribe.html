@@ -110,19 +110,29 @@ h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-h
 .perks .d{display:block;margin-top:7px;font-size:14px;color:var(--body);line-height:1.7}
 
 /* 구독자 도구 */
-/* 도구 2개를 탭으로. 스크립트 없이 라디오로 전환합니다. */
-.tsw{position:absolute;width:1px;height:1px;opacity:0;margin:0;pointer-events:none}
-.ttabs{display:flex;gap:8px;margin-top:26px;flex-wrap:wrap}
-.ttabs label{cursor:pointer;font-size:14px;font-weight:700;color:var(--muted);
-  border:1px solid var(--line);border-radius:100px;padding:9px 17px;background:var(--card);
-  transition:color .15s,border-color .15s,background .15s}
-.ttabs label:hover{color:var(--ink);border-color:var(--ink)}
-#t-pos:checked ~ .ttabs label[for="t-pos"],
-#t-con:checked ~ .ttabs label[for="t-con"]{background:var(--ink);color:var(--on-accent);border-color:var(--ink)}
-#t-pos:focus-visible ~ .ttabs label[for="t-pos"],
-#t-con:focus-visible ~ .ttabs label[for="t-con"]{outline:2px solid var(--ink);outline-offset:2px}
-.tool{display:none;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 22px;min-width:0;margin-top:14px}
-#t-pos:checked ~ .tool-pos,#t-con:checked ~ .tool-con{display:flex}
+/* 상단 페이지 탭 */
+.tabs{border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs .wrap{display:flex;gap:4px;padding-block:0}
+.tabs a{flex:0 0 auto;text-decoration:none;color:var(--muted);font-size:14px;font-weight:700;
+  padding:13px 14px;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--ink)}
+.tab-panel[hidden]{display:none}
+.toolhead{background:var(--card)}
+.toolcta{background:var(--card);text-align:center}
+.toolcta .sub{margin-left:auto;margin-right:auto}
+.toolcta .go{margin-top:22px}
+/* 구독 탭의 도구 안내 카드 */
+.toolcard{display:flex;flex-direction:column;gap:5px;padding:22px 20px;border-radius:12px;
+  background:var(--card);border:1px solid var(--line);text-decoration:none;color:inherit;min-width:0;
+  transition:border-color .15s,transform .15s}
+.toolcard:hover{border-color:var(--ink);transform:translateY(-1px)}
+.toolcard .k{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted)}
+.toolcard b{font-size:17.5px;font-weight:700;color:var(--ink);line-height:1.45;letter-spacing:-.015em}
+.toolcard .d{font-size:14px;color:var(--body);line-height:1.7;margin-top:3px}
+.toolcard em{margin-top:10px;font-style:normal;font-size:13.5px;font-weight:700;color:var(--ink)}
+.tool{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 22px;min-width:0}
 .tgrid{display:grid;grid-template-columns:1fr 220px;gap:28px;align-items:start}
 @media (max-width:720px){.tgrid{grid-template-columns:1fr;gap:22px}}
 .tbody{min-width:0}
@@ -211,10 +221,21 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
 </head>
 <body>
 
-<div class="top"><div class="wrap">
-  <a class="logo" href="#top">피트니스경영신문<small>FITNESS BUSINESS NEWS</small></a>
-  <a class="go" href="#apply">무료 구독 신청</a>
-</div></div>
+<div class="top">
+  <div class="wrap">
+    <a class="logo" href="#sub" data-goto="sub">피트니스경영신문<small>FITNESS BUSINESS NEWS</small></a>
+    <a class="go" href="#apply" data-goto="apply">무료 구독 신청</a>
+  </div>
+  <nav class="tabs" aria-label="페이지">
+    <div class="wrap">
+      <a href="#sub" data-tab="sub">무료 평생구독</a>
+      <a href="#posture" data-tab="posture">체형 분석</a>
+      <a href="#contract" data-tab="contract">전자 계약서</a>
+    </div>
+  </nav>
+</div>
+
+<div id="tab-sub" class="tab-panel">
 
 <div class="hero" id="top"><div class="wrap hero-grid">
   <div class="hero-copy">
@@ -323,96 +344,20 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   <h2>신문과 함께 열리는 도구 두 가지</h2>
   <p class="sub">구독 계정과 함께, 센터에서 매일 쓰는 도구 두 가지를 안내해 드립니다. 설치도, 추가 결제도 없습니다.</p>
 
-  <input type="radio" name="tool" id="t-pos" class="tsw" checked>
-  <input type="radio" name="tool" id="t-con" class="tsw">
-  <div class="ttabs" role="tablist">
-    <label for="t-pos">체형 분석 라인 드로잉</label>
-    <label for="t-con">전자 회원 계약서</label>
+  <div class="tools">
+    <a class="toolcard" href="#posture" data-goto="posture">
+      <span class="k">체형 분석</span>
+      <b>체형 분석 라인 드로잉</b>
+      <span class="d">사진 위에 선을 그어 어깨·골반 기울기를 숫자로 보여 줍니다.</span>
+      <em>자세히 보기 →</em>
+    </a>
+    <a class="toolcard" href="#contract" data-goto="contract">
+      <span class="k">계약</span>
+      <b>전자 회원 계약서</b>
+      <span class="d">계약서를 링크로 보내고, 회원이 폰에서 손가락으로 서명합니다.</span>
+      <em>자세히 보기 →</em>
+    </a>
   </div>
-
-  <article class="tool tool-pos">
-    <div class="tgrid">
-      <div class="tbody">
-        <h3>회원이 자기 어깨를 눈으로 봅니다.</h3>
-        <p>“어깨가 기울어져 있어요”는 잘 안 믿습니다. 사진 위에 선을 그어 보여 주면 설명이 끝납니다. 상담에서도, 3개월 뒤 비교에서도 같은 기준으로 씁니다.</p>
-        <ol class="steps">
-          <li><b>사진 올리기</b><span>폰으로 찍은 정면·측면 사진을 그대로 올립니다.</span></li>
-          <li><b>선 긋기</b><span>어깨·골반에 수평선, 몸 중심에 수직선. 세 점을 찍으면 각도가 자동으로 계산돼 숫자로 붙습니다.</span></li>
-          <li><b>저장해서 보내기</b><span>PNG로 저장해 카카오톡으로 보냅니다. 얼굴은 모자이크로 가릴 수 있습니다.</span></li>
-        </ol>
-        <ul>
-          <li>도구 8종 — 수평 · 수직 · 기울기 · 각도 · 텍스트 · 모자이크 · 지우개 · 이동</li>
-          <li>각도는 세 점을 찍으면 자동 계산 (예: 4.2°)</li>
-          <li>좌우(R/L) 표시 · 선 색상과 굵기 조절</li>
-          <li>폰에서 앱처럼 설치해 쓸 수 있습니다</li>
-        </ul>
-      </div>
-      <figure class="tshot" aria-hidden="true">
-        <svg viewBox="0 0 220 260" width="220" height="260">
-          <rect width="220" height="260" rx="10" fill="var(--shot-bg)"/>
-          <g stroke="var(--shot-fig)" stroke-width="1.8" fill="none">
-            <circle cx="110" cy="52" r="20"/>
-            <path d="M110 72v96M74 86h72M80 168l-6 62M140 168l6 62"/>
-          </g>
-          <g stroke="var(--shot-mark)" stroke-width="2">
-            <line x1="56" y1="82" x2="164" y2="94"/>
-            <line x1="60" y1="168" x2="160" y2="168"/>
-            <line x1="110" y1="30" x2="110" y2="240" stroke-dasharray="5 5" stroke-width="1.4"/>
-          </g>
-          <g fill="var(--shot-mark)">
-            <circle cx="56" cy="82" r="3.5"/><circle cx="164" cy="94" r="3.5"/>
-            <rect x="150" y="60" width="44" height="21" rx="5"/>
-            <text x="172" y="75" font-size="12" font-weight="700" text-anchor="middle" fill="var(--shot-bg)">6.3°</text>
-          </g>
-        </svg>
-        <figcaption>어깨선 기울기를 숫자로 표시한 화면</figcaption>
-      </figure>
-    </div>
-    <p class="go"><a href="/posture">체형 분석 바로 열기 →</a></p>
-  </article>
-
-  <article class="tool tool-con">
-    <div class="tgrid">
-      <div class="tbody">
-        <h3>계약서를 링크로 보내고, 폰에서 서명받습니다.</h3>
-        <p>종이에 쓰고 사진 찍어 보관하던 일이 없어집니다. 금액과 약관을 채워 링크를 보내면, 회원이 폰 화면에 손가락으로 서명합니다.</p>
-        <ol class="steps">
-          <li><b>내역 채우기</b><span>정가 · 할인 · 실결제 · 미수금 · 결제일 · 시작일. 카드와 현금을 섞은 혼합결제도 됩니다.</span></li>
-          <li><b>링크 보내기</b><span>작성하면 계약서 주소가 만들어집니다. 카카오톡으로 보내면 끝입니다.</span></li>
-          <li><b>서명받기</b><span>회원이 폰에서 약관을 읽고 손가락으로 서명합니다. 인쇄해서 보관해도 됩니다.</span></li>
-        </ol>
-        <ul>
-          <li>계약 내역 · 이용약관 · 서명을 한 화면에</li>
-          <li>센터 약관 문구를 직접 고쳐 저장 (다음부터 그대로 적용)</li>
-          <li>개인정보 수집 동의 · 광고 수신 동의 항목 포함</li>
-          <li>인쇄하면 PDF로 저장됩니다</li>
-        </ul>
-      </div>
-      <figure class="tshot" aria-hidden="true">
-        <svg viewBox="0 0 220 260" width="220" height="260">
-          <rect width="220" height="260" rx="10" fill="var(--shot-bg)"/>
-          <g fill="var(--shot-line)">
-            <rect x="24" y="26" width="86" height="9" rx="4.5"/>
-            <rect x="24" y="56" width="172" height="7" rx="3.5"/>
-            <rect x="24" y="72" width="140" height="7" rx="3.5"/>
-            <rect x="24" y="104" width="60" height="7" rx="3.5"/>
-            <rect x="24" y="120" width="96" height="7" rx="3.5"/>
-            <rect x="24" y="136" width="74" height="7" rx="3.5"/>
-          </g>
-          <g fill="var(--shot-mark)">
-            <rect x="136" y="100" width="60" height="15" rx="4"/>
-            <text x="166" y="111" font-size="10" font-weight="700" text-anchor="middle" fill="var(--shot-bg)">결제 완료</text>
-          </g>
-          <rect x="24" y="168" width="172" height="64" rx="8" fill="none" stroke="var(--shot-line)" stroke-width="1.4" stroke-dasharray="5 4"/>
-          <path d="M48 212c14-26 22 6 34-12s18 16 32-6 20 10 34-4" fill="none" stroke="var(--shot-mark)" stroke-width="2.6" stroke-linecap="round"/>
-          <text x="110" y="248" font-size="10" text-anchor="middle" fill="var(--shot-line)">서명</text>
-        </svg>
-        <figcaption>회원이 폰에서 서명한 계약서</figcaption>
-      </figure>
-    </div>
-    <p class="go"><a href="/contract">전자 계약서 바로 열기 →</a></p>
-  </article>
-
   <p class="toolnote">두 도구 모두 웹에서 바로 열립니다. 구독 신청 시 입력한 이메일 또는 휴대폰 번호로 로그인해 이용하세요.</p>
 </div></section>
 
@@ -539,11 +484,174 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   </div>
 </div></section>
 
+</div>
+
+<div id="tab-posture" class="tab-panel" hidden>
+<section class="toolhead"><div class="wrap">
+  <p class="eyebrow">POSTURE</p>
+  <h2>체형 분석 라인 드로잉</h2>
+  <p class="sub">회원 사진 위에 선을 그어 자세를 설명하는 도구입니다. 평생구독을 신청하시면 바로 쓰실 수 있습니다.</p>
+</div></section>
+
+<section><div class="wrap">
+  <article class="tool">
+    <div class="tgrid">
+      <div class="tbody">
+        <h3>회원이 자기 어깨를 눈으로 봅니다.</h3>
+        <p>“어깨가 기울어져 있어요”는 잘 안 믿습니다. 사진 위에 선을 그어 보여 주면 설명이 끝납니다. 상담에서도, 3개월 뒤 비교에서도 같은 기준으로 씁니다.</p>
+        <ol class="steps">
+          <li><b>사진 올리기</b><span>폰으로 찍은 정면·측면 사진을 그대로 올립니다.</span></li>
+          <li><b>선 긋기</b><span>어깨·골반에 수평선, 몸 중심에 수직선. 세 점을 찍으면 각도가 자동으로 계산돼 숫자로 붙습니다.</span></li>
+          <li><b>저장해서 보내기</b><span>PNG로 저장해 카카오톡으로 보냅니다. 얼굴은 모자이크로 가릴 수 있습니다.</span></li>
+        </ol>
+        <ul>
+          <li>도구 8종 — 수평 · 수직 · 기울기 · 각도 · 텍스트 · 모자이크 · 지우개 · 이동</li>
+          <li>각도는 세 점을 찍으면 자동 계산 (예: 4.2°)</li>
+          <li>좌우(R/L) 표시 · 선 색상과 굵기 조절</li>
+          <li>폰에서 앱처럼 설치해 쓸 수 있습니다</li>
+        </ul>
+      </div>
+      <figure class="tshot" aria-hidden="true">
+        <svg viewBox="0 0 220 260" width="220" height="260">
+          <rect width="220" height="260" rx="10" fill="var(--shot-bg)"/>
+          <g stroke="var(--shot-fig)" stroke-width="1.8" fill="none">
+            <circle cx="110" cy="52" r="20"/>
+            <path d="M110 72v96M74 86h72M80 168l-6 62M140 168l6 62"/>
+          </g>
+          <g stroke="var(--shot-mark)" stroke-width="2">
+            <line x1="56" y1="82" x2="164" y2="94"/>
+            <line x1="60" y1="168" x2="160" y2="168"/>
+            <line x1="110" y1="30" x2="110" y2="240" stroke-dasharray="5 5" stroke-width="1.4"/>
+          </g>
+          <g fill="var(--shot-mark)">
+            <circle cx="56" cy="82" r="3.5"/><circle cx="164" cy="94" r="3.5"/>
+            <rect x="150" y="60" width="44" height="21" rx="5"/>
+            <text x="172" y="75" font-size="12" font-weight="700" text-anchor="middle" fill="var(--shot-bg)">6.3°</text>
+          </g>
+        </svg>
+        <figcaption>어깨선 기울기를 숫자로 표시한 화면</figcaption>
+      </figure>
+    </div>
+    <p class="go"><a href="/posture">체형 분석 바로 열기 →</a></p>
+  </article>
+</div></section>
+
+<section class="toolcta"><div class="wrap">
+  <h2>두 도구는 구독자에게 열립니다</h2>
+  <p class="sub">구독료는 평생 0원입니다. 신청하신 이메일 또는 휴대폰 번호로 바로 로그인해 쓰시면 됩니다.</p>
+  <p class="go"><a class="cta" href="#apply" data-goto="apply">무료 구독 신청하기 →</a></p>
+</div></section>
+</div>
+
+<div id="tab-contract" class="tab-panel" hidden>
+<section class="toolhead"><div class="wrap">
+  <p class="eyebrow">CONTRACT</p>
+  <h2>전자 회원 계약서</h2>
+  <p class="sub">계약서를 링크로 보내고 회원 폰에서 서명받는 도구입니다. 평생구독을 신청하시면 바로 쓰실 수 있습니다.</p>
+</div></section>
+
+<section><div class="wrap">
+  <article class="tool">
+    <div class="tgrid">
+      <div class="tbody">
+        <h3>계약서를 링크로 보내고, 폰에서 서명받습니다.</h3>
+        <p>종이에 쓰고 사진 찍어 보관하던 일이 없어집니다. 금액과 약관을 채워 링크를 보내면, 회원이 폰 화면에 손가락으로 서명합니다.</p>
+        <ol class="steps">
+          <li><b>내역 채우기</b><span>정가 · 할인 · 실결제 · 미수금 · 결제일 · 시작일. 카드와 현금을 섞은 혼합결제도 됩니다.</span></li>
+          <li><b>링크 보내기</b><span>작성하면 계약서 주소가 만들어집니다. 카카오톡으로 보내면 끝입니다.</span></li>
+          <li><b>서명받기</b><span>회원이 폰에서 약관을 읽고 손가락으로 서명합니다. 인쇄해서 보관해도 됩니다.</span></li>
+        </ol>
+        <ul>
+          <li>계약 내역 · 이용약관 · 서명을 한 화면에</li>
+          <li>센터 약관 문구를 직접 고쳐 저장 (다음부터 그대로 적용)</li>
+          <li>개인정보 수집 동의 · 광고 수신 동의 항목 포함</li>
+          <li>인쇄하면 PDF로 저장됩니다</li>
+        </ul>
+      </div>
+      <figure class="tshot" aria-hidden="true">
+        <svg viewBox="0 0 220 260" width="220" height="260">
+          <rect width="220" height="260" rx="10" fill="var(--shot-bg)"/>
+          <g fill="var(--shot-line)">
+            <rect x="24" y="26" width="86" height="9" rx="4.5"/>
+            <rect x="24" y="56" width="172" height="7" rx="3.5"/>
+            <rect x="24" y="72" width="140" height="7" rx="3.5"/>
+            <rect x="24" y="104" width="60" height="7" rx="3.5"/>
+            <rect x="24" y="120" width="96" height="7" rx="3.5"/>
+            <rect x="24" y="136" width="74" height="7" rx="3.5"/>
+          </g>
+          <g fill="var(--shot-mark)">
+            <rect x="136" y="100" width="60" height="15" rx="4"/>
+            <text x="166" y="111" font-size="10" font-weight="700" text-anchor="middle" fill="var(--shot-bg)">결제 완료</text>
+          </g>
+          <rect x="24" y="168" width="172" height="64" rx="8" fill="none" stroke="var(--shot-line)" stroke-width="1.4" stroke-dasharray="5 4"/>
+          <path d="M48 212c14-26 22 6 34-12s18 16 32-6 20 10 34-4" fill="none" stroke="var(--shot-mark)" stroke-width="2.6" stroke-linecap="round"/>
+          <text x="110" y="248" font-size="10" text-anchor="middle" fill="var(--shot-line)">서명</text>
+        </svg>
+        <figcaption>회원이 폰에서 서명한 계약서</figcaption>
+      </figure>
+    </div>
+    <p class="go"><a href="/contract">전자 계약서 바로 열기 →</a></p>
+  </article>
+</div></section>
+
+<section class="toolcta"><div class="wrap">
+  <h2>두 도구는 구독자에게 열립니다</h2>
+  <p class="sub">구독료는 평생 0원입니다. 신청하신 이메일 또는 휴대폰 번호로 바로 로그인해 쓰시면 됩니다.</p>
+  <p class="go"><a class="cta" href="#apply" data-goto="apply">무료 구독 신청하기 →</a></p>
+</div></section>
+</div>
+
 <footer><div class="wrap">
   <b>피트니스경영신문 무료 평생구독 신청 창구</b>
   <p>이 페이지는 무료 구독 신청만 받습니다. 신청하신 정보는 구독 계정 발급과 안내 목적으로만 쓰이며, 다른 곳에 제공하지 않습니다.</p>
   <p>문의 · 신청 확인 <a href="tel:01075593111">010-7559-3111</a> (문자 · 카카오톡 가능)</p>
 </div></footer>
+
+<script>
+/* 상단 탭. 주소의 #이름으로 패널을 바꿉니다. 신청 폼처럼 패널 안쪽 위치를
+   가리키는 링크는 그 위치가 속한 패널을 먼저 연 다음 그리로 내려갑니다. */
+(function () {
+  "use strict";
+  var TABS = ["sub", "posture", "contract"];
+  var links = document.querySelectorAll(".tabs a[data-tab]");
+
+  function show(tab, anchor) {
+    TABS.forEach(function (t) {
+      var p = document.getElementById("tab-" + t);
+      if (p) p.hidden = t !== tab;
+    });
+    links.forEach(function (a) {
+      if (a.dataset.tab === tab) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    var el = anchor && document.getElementById(anchor);
+    if (el) el.scrollIntoView({ behavior: "instant", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function tabOf(id) {
+    var el = id && document.getElementById(id);
+    var p = el && el.closest(".tab-panel");
+    return p ? p.id.replace("tab-", "") : "sub";
+  }
+  function route() {
+    var h = decodeURIComponent(location.hash.slice(1));
+    if (TABS.indexOf(h) >= 0) show(h);
+    else show(tabOf(h), h || null);
+  }
+  window.addEventListener("hashchange", route);
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a[data-goto], .tabs a[data-tab]");
+    if (!a) return;
+    var to = a.dataset.goto || a.dataset.tab;
+    e.preventDefault();
+    history.pushState(null, "", "#" + to);
+    // 탭 이름이면 그 탭을, 아니면 그 위치가 들어 있는 탭을 열고 거기로 내려갑니다.
+    if (TABS.indexOf(to) >= 0) show(to);
+    else show(tabOf(to), to);
+  });
+  route();
+})();
+</script>
 
 <script>
 (function () {
