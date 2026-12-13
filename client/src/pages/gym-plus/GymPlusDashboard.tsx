@@ -145,11 +145,11 @@ function AttendanceButton({ logs, membershipStart }: { logs: { logDate: string; 
           <DialogTitle className="text-base font-bold text-[#1a2b4b] mb-4">출석 현황</DialogTitle>
           <div className="space-y-3">
             <div className="flex items-center justify-between py-3 px-4 rounded-2xl bg-[#EEF1F6]">
-              <span className="text-sm font-medium text-[#1a2b4b]">현재 프로그램 총 출석</span>
+              <span className="text-sm font-medium text-[#1a2b4b]">회원권 기간 총 출석</span>
               <span className="text-2xl font-black text-[#0B1D3A]">{totalCount}<span className="text-sm font-semibold text-gray-400 ml-1">일</span></span>
             </div>
             <div className="flex items-center justify-between py-3 px-4 rounded-2xl bg-gray-50">
-              <span className="text-sm font-medium text-gray-500">이번 달 출석</span>
+              <span className="text-sm font-medium text-gray-500">이번 달</span>
               <span className="text-xl font-black text-gray-700">{monthCount}<span className="text-sm font-semibold text-gray-400 ml-1">일</span></span>
             </div>
             {membershipStart && (
