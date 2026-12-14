@@ -865,6 +865,7 @@ async function initDatabase() {
       auth TEXT NOT NULL,
       "createdAt" TEXT NOT NULL DEFAULT now()::text
     )`,
+    `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS "notifBefore" TEXT NOT NULL DEFAULT '1d,3h,1h'`,
   ];
   for (const stmt of alterStatements) {
     try {
@@ -1008,10 +1009,11 @@ async function start() {
       const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
       const kstToday = kstNow.toISOString().slice(0, 10);
 
-      // 24시간 후 ±15분, 3시간 후 ±15분 수업 대상 조회
+      // 1일전/3시간전/1시간전 수업 대상 조회 (per-user 설정 포함)
       const res = await pool.query(`
         SELECT DISTINCT
           ps.endpoint, ps.p256dh, ps.auth,
+          COALESCE(ps."notifBefore", '1d,3h,1h') AS "notifBefore",
           s."scheduledDate", s."scheduledTime",
           t."trainerName",
           gm.name AS member_name
@@ -1030,12 +1032,15 @@ async function start() {
       for (const row of res.rows) {
         const classMs = new Date(`${row.scheduledDate}T${row.scheduledTime}:00+09:00`).getTime();
         const diffMin = Math.round((classMs - kstNow.getTime()) / 60000);
+        const prefs: string[] = (row.notifBefore as string).split(",").map((s: string) => s.trim());
 
         let body: string | null = null;
-        if (diffMin >= 1425 && diffMin <= 1455) {
-          body = `내일 ${row.scheduledTime.slice(0, 5)} ${row.trainerName} 트레이너 수업이 있어요 💪`;
-        } else if (diffMin >= 165 && diffMin <= 195) {
-          body = `오늘 ${row.scheduledTime.slice(0, 5)} 수업 3시간 전이에요! ⏰`;
+        if (prefs.includes("1d") && diffMin >= 1425 && diffMin <= 1455) {
+          body = `내일 ${row.scheduledTime.slice(0, 5)} ${row.trainerName} 트레이너 PT가 있어요 💪`;
+        } else if (prefs.includes("3h") && diffMin >= 165 && diffMin <= 195) {
+          body = `오늘 ${row.scheduledTime.slice(0, 5)} PT 3시간 전이에요! ⏰`;
+        } else if (prefs.includes("1h") && diffMin >= 45 && diffMin <= 75) {
+          body = `오늘 ${row.scheduledTime.slice(0, 5)} PT 1시간 전이에요! 🏋️`;
         }
 
         if (body) {

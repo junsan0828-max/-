@@ -260,12 +260,22 @@ const PAYMENT_METHODS = [
   { value: "card", label: "카드결제", icon: "▣" },
 ];
 
+const PT_NOTIF_OPTIONS: { key: "1d" | "3h" | "1h"; label: string }[] = [
+  { key: "1d", label: "하루 전" },
+  { key: "3h", label: "3시간 전" },
+  { key: "1h", label: "1시간 전" },
+];
+
 function PushNotificationToggle() {
   const utils = trpc.useUtils();
   const unsubscribeMut = trpc.gymPlus.unsubscribePush.useMutation({
     onSuccess: () => utils.gymPlus.memberMe.invalidate(),
   });
   const [pushState, setPushState] = useState<"checking" | "unsupported" | "denied" | "subscribed" | "unsubscribed">("checking");
+  const { data: notifPrefs } = trpc.gymPlus.getPushNotifPrefs.useQuery(undefined, { enabled: pushState === "subscribed" });
+  const setPrefsMut = trpc.gymPlus.setPushNotifPrefs.useMutation({
+    onSuccess: () => utils.gymPlus.getPushNotifPrefs.invalidate(),
+  });
 
   useEffect(() => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -310,16 +320,22 @@ function PushNotificationToggle() {
     }
   };
 
+  const handleToggleTiming = (key: "1d" | "3h" | "1h") => {
+    const current = notifPrefs?.notifBefore ?? ["1d", "3h", "1h"];
+    const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+    setPrefsMut.mutate({ notifBefore: next as ("1d" | "3h" | "1h")[] });
+  };
+
   if (pushState === "unsupported") return null;
 
   return (
-    <div className="bg-card border border-border rounded-xl p-4">
+    <div className="bg-card border border-border rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-semibold text-sm">앱 알림</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             {pushState === "denied" ? "브라우저에서 알림이 차단됨" :
-             pushState === "subscribed" ? "새 공지·이벤트 알림 수신 중" :
+             pushState === "subscribed" ? "새 공지·이벤트 및 PT 일정 알림 수신 중" :
              pushState === "checking" ? "확인 중..." : "알림이 꺼져 있음"}
           </p>
         </div>
@@ -344,6 +360,31 @@ function PushNotificationToggle() {
           <span className="text-xs text-muted-foreground">브라우저 설정에서 변경</span>
         )}
       </div>
+      {pushState === "subscribed" && (
+        <div>
+          <p className="text-xs font-medium text-[#1a2b4b] mb-2">PT 수업 알림 시간</p>
+          <div className="flex gap-2">
+            {PT_NOTIF_OPTIONS.map(({ key, label }) => {
+              const active = (notifPrefs?.notifBefore ?? ["1d", "3h", "1h"]).includes(key);
+              return (
+                <button
+                  key={key}
+                  onClick={() => handleToggleTiming(key)}
+                  disabled={setPrefsMut.isPending}
+                  className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                    active
+                      ? "bg-[#0B1D3A] text-white border-[#0B1D3A]"
+                      : "bg-white text-gray-400 border-gray-200"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[10px] text-gray-400 mt-1.5">선택한 시간 전에 푸시 알림을 보내드려요</p>
+        </div>
+      )}
     </div>
   );
 }

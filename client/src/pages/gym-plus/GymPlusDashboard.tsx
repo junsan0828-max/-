@@ -162,6 +162,60 @@ function AttendanceButton({ logs, membershipStart }: { logs: { logDate: string; 
   );
 }
 
+function PtScheduleCard() {
+  const { data: schedules, isLoading } = trpc.gymPlus.myUpcomingSchedules.useQuery();
+  if (isLoading || !schedules || schedules.length === 0) return null;
+
+  const upcoming = schedules.slice(0, 3);
+
+  return (
+    <div className="rounded-2xl border border-[#0B1D3A]/15 bg-white shadow-sm overflow-hidden">
+      <div className="px-4 py-3 border-b border-[#0B1D3A]/10 flex items-center gap-2">
+        <span className="w-6 h-6 rounded-lg bg-[#EEF1F6] flex items-center justify-center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#0B1D3A" strokeWidth={2.5} className="w-3.5 h-3.5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+          </svg>
+        </span>
+        <span className="text-[13px] font-bold text-[#1a2b4b]">PT 예약 일정</span>
+      </div>
+      <div className="divide-y divide-gray-50">
+        {upcoming.map((s, i) => {
+          const dateObj = new Date(s.scheduledDate + "T00:00:00+09:00");
+          const days = ["일", "월", "화", "수", "목", "금", "토"];
+          const dow = days[dateObj.getDay()];
+          const mm = s.scheduledDate.slice(5, 7);
+          const dd = s.scheduledDate.slice(8, 10);
+          const time = s.scheduledTime ? s.scheduledTime.slice(0, 5) : "";
+          const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+          const isTomorrow = (() => {
+            const t = new Date(Date.now() + 9 * 60 * 60 * 1000 + 86400000);
+            return t.toISOString().slice(0, 10) === s.scheduledDate;
+          })();
+          const isToday = s.scheduledDate === kstToday;
+          return (
+            <div key={i} className="px-4 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="text-center min-w-[36px]">
+                  <div className="text-[11px] text-gray-400 font-medium">{mm}/{dd}</div>
+                  <div className={`text-[11px] font-bold ${isToday ? "text-blue-500" : isTomorrow ? "text-orange-500" : "text-gray-500"}`}>{dow}요일</div>
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-[#1a2b4b]">{time && `${time} `}{s.trainerName} 트레이너</div>
+                  {(isToday || isTomorrow) && (
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${isToday ? "bg-blue-100 text-blue-600" : "bg-orange-100 text-orange-600"}`}>
+                      {isToday ? "오늘" : "내일"}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function daysUntil(dateStr: string | null | undefined) {
   if (!dateStr) return null;
   const diff = Math.ceil((new Date(dateStr).getTime() - Date.now()) / 86400000);
@@ -227,6 +281,9 @@ export default function GymPlusDashboard() {
 
       {/* 2. 출석 확인 버튼 */}
       <AttendanceButton logs={logs ?? []} membershipStart={member?.membershipStart} />
+
+      {/* 2-1. PT 예약 일정 */}
+      <PtScheduleCard />
 
       {/* 3. 회원권 D-day — 재등록 유도 구간이면 재등록 신청(결제) 창으로 바로 연결 */}
       {daysLeft !== null && (
