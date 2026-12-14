@@ -123,6 +123,18 @@ h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-h
 .perks .d{display:block;margin-top:7px;font-size:14px;color:var(--body);line-height:1.7}
 
 /* 구독자 도구 */
+
+/* 구독 대상 2트랙(종사자/일반). 최상위 탭(.tabs, data-tab)과 별개로 data-track·.track-tabs 로만 동작 */
+.track-bar{background:var(--card);border-bottom:1px solid var(--line)}
+.track-tabs{display:flex;gap:8px;padding:12px 0}
+.track-tabs button{flex:1 1 0;min-width:0;font:inherit;font-size:14.5px;font-weight:700;color:var(--muted);background:var(--bg);
+  border:1px solid var(--line);border-radius:999px;padding:11px 12px;cursor:pointer;line-height:1.35}
+.track-tabs button:hover{color:var(--ink);border-color:var(--ink)}
+.track-tabs button[aria-selected="true"]{background:var(--ink);color:var(--on-accent);border-color:var(--ink)}
+.track-tabs button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (max-width:420px){.track-tabs button{font-size:13.5px;padding:10px 8px}}
+body[data-track="pro"] [data-only="gen"],body[data-track="gen"] [data-only="pro"]{display:none!important}
+body[data-track="gen"] .hero-grid{grid-template-columns:1fr}
 /* 상단 페이지 탭 */
 .tabs{border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
@@ -232,7 +244,7 @@ footer p + p{margin-top:6px}
 footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
-<body>
+<body data-track="pro">
 
 <div class="top">
   <div class="wrap">
@@ -250,16 +262,26 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
 
 <div id="tab-sub" class="tab-panel">
 
+<div class="track-bar"><div class="wrap">
+  <div class="track-tabs" role="tablist" aria-label="구독 대상">
+    <button type="button" role="tab" id="trk-pro" data-track="pro" aria-selected="true" tabindex="0">트레이너·센터 운영자</button>
+    <button type="button" role="tab" id="trk-gen" data-track="gen" aria-selected="false" tabindex="-1">일반 운동 관심자</button>
+  </div>
+</div></div>
+
 <div class="hero" id="top"><div class="wrap hero-grid">
   <div class="hero-copy">
     <span class="tag">구독료 평생 0원 · 인원 제한 없음</span>
-    <h1>매주 월요일, 지금 신청할 수 있는 지원사업을 메일로 보내 드립니다.</h1>
-    <p class="lead">헬스장·필라테스 운영자를 위한 업계 신문 <b>피트니스경영신문</b>입니다.
+    <h1 data-only="pro">매주 월요일, 지금 신청할 수 있는 지원사업을 메일로 보내 드립니다.</h1>
+    <h1 data-only="gen">매주 금요일, 검증된 운동·건강 가이드를 정리해 보내 드립니다.</h1>
+    <p class="lead" data-only="pro">헬스장·필라테스 운영자를 위한 업계 신문 <b>피트니스경영신문</b>입니다.
+    신청하시면 계정을 만들어 이메일로 보내 드립니다. <b>구독료는 평생 0원</b>입니다.</p>
+    <p class="lead" data-only="gen">운동을 시작한 분, 건강 관리를 위해 정보를 찾는 분을 위한 <b>피트니스경영신문</b>입니다.
     신청하시면 계정을 만들어 이메일로 보내 드립니다. <b>구독료는 평생 0원</b>입니다.</p>
     <a class="cta" href="#apply" data-goto="apply">무료 구독 신청하기 →</a>
     <p class="fine">이름 · 연락처 · 이메일만 받습니다 · 결제 수단을 묻지 않습니다</p>
 
-    <div class="herotools">
+    <div class="herotools" data-only="pro">
       <p class="ht-lead"><b>현장 실무 도구 2종(체형 분석 · 전자 회원 계약서)을 신청 즉시 바로 사용</b>하실 수 있습니다. 계정 메일을 기다리지 않으셔도 됩니다.</p>
       <div class="ht-row">
         <a href="#posture" data-goto="posture"><b>체형 분석</b><span>사진 위에 선을 그어 각도로</span></a>
@@ -268,7 +290,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
     </div>
   </div>
 
-  <figure class="mail" aria-label="월요일에 받는 지원사업 요약 메일의 생김새">
+  <figure class="mail" data-only="pro" aria-label="월요일에 받는 지원사업 요약 메일의 생김새">
     <div class="mail-top"><span class="md"></span><span class="md"></span><span class="md"></span><b>받은편지함</b></div>
     <div class="mail-head">
       <p class="mail-sub">[월요일 지원사업] 이번 주 신청 마감 3건</p>
@@ -302,7 +324,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   </figure>
 </div></div>
 
-<section><div class="wrap">
+<section data-only="pro"><div class="wrap">
   <p class="eyebrow">WHY</p>
   <h2>운영자가 가장 늦게 아는 소식들</h2>
   <p class="sub">법이 바뀌고, 분쟁 기준이 생기고, 옆 센터가 먼저 움직입니다. 대부분은 회원이 먼저 알고 찾아온 뒤에야 알게 됩니다.</p>
@@ -327,6 +349,31 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
 
 </div></section>
 
+<section data-only="gen"><div class="wrap">
+  <p class="eyebrow">WHY</p>
+  <h2>운동 정보, 어디까지 믿고 따라 하시나요?</h2>
+  <p class="sub">검색하면 정보는 넘치는데, 내게 맞는지 가려내기는 어렵습니다. 그래서 한 주에 한 번, 근거를 확인한 내용만 정리해 보내 드립니다.</p>
+
+  <div class="cards">
+    <article>
+      <p class="kicker">정보 큐레이션</p>
+      <h3>흩어진 운동 정보를 매주 한 장으로</h3>
+      <p>영상, 블로그, 기사에 나뉘어 있는 운동·건강 정보를 주제별로 추려 한 번에 읽을 수 있게 정리합니다.</p>
+    </article>
+    <article>
+      <p class="kicker">안전</p>
+      <h3>따라 하다 다치는 동작을 미리 짚습니다</h3>
+      <p>무리가 되기 쉬운 자세와 순서, 통증이 있을 때 멈춰야 하는 신호를 함께 알려 드립니다.</p>
+    </article>
+    <article>
+      <p class="kicker">건강식품 · 보충제</p>
+      <h3>고르는 기준부터 알려 드립니다</h3>
+      <p>광고 문구가 아니라 성분과 섭취 기준을 보는 방법을 정리해, 나에게 필요한지 스스로 판단하실 수 있게 돕습니다.</p>
+    </article>
+  </div>
+
+</div></section>
+
 <section id="news" hidden><div class="wrap">
   <p class="eyebrow">LATEST</p>
   <h2>지금 신문에 실린 기사</h2>
@@ -335,7 +382,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   <p class="newsmore"><a href="https://ifk.co.kr" target="_blank" rel="noopener noreferrer">기사 더 보기 →</a></p>
 </div></section>
 
-<section><div class="wrap">
+<section data-only="pro"><div class="wrap">
   <p class="eyebrow">BENEFIT</p>
   <h2>구독하면 받는 것 네 가지</h2>
   <p class="sub">계정이 만들어지면 아래 네 가지를 기간 제한 없이 쓰실 수 있습니다.</p>
@@ -360,7 +407,31 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   <p class="sub" style="margin-top:18px">여기에 센터에서 바로 쓰는 <b>실무 도구 두 가지</b>가 더해집니다.</p>
 </div></section>
 
-<section><div class="wrap">
+<section data-only="gen"><div class="wrap">
+  <p class="eyebrow">BENEFIT</p>
+  <h2>구독하면 받는 것 네 가지</h2>
+  <p class="sub">계정이 만들어지면 아래 네 가지를 기간 제한 없이 쓰실 수 있습니다.</p>
+  <ol class="perks">
+    <li><span class="n">01</span><div>
+      <b>매주 금요일, 운동·건강 가이드 큐레이션</b>
+      <span class="d">한 주 동안 정리한 운동·건강 정보를 주제별로 추려 메일로 보내 드립니다. 여기저기 찾아다니지 않아도 됩니다.</span>
+    </div></li>
+    <li><span class="n">02</span><div>
+      <b>구독자 전용 건강식품 특가 안내</b>
+      <span class="d">건강식품·보충제 특가 소식을 구독자에게 먼저 알려 드립니다.</span>
+    </div></li>
+    <li><span class="n">03</span><div>
+      <b>이번 주 운동 루틴 · 자가 점검</b>
+      <span class="d">따라 해 볼 수 있는 주간 루틴과, 내 몸 상태를 스스로 확인하는 간단한 점검 방법을 함께 담습니다.</span>
+    </div></li>
+    <li><span class="n">04</span><div>
+      <b>커뮤니티(운동 기록 · 질문) 이용</b>
+      <span class="d">운동 기록을 남기고 궁금한 점을 올릴 수 있는 커뮤니티를 쓰실 수 있습니다.</span>
+    </div></li>
+  </ol>
+</div></section>
+
+<section data-only="pro"><div class="wrap">
   <p class="eyebrow">TOOLS</p>
   <h2>신문과 함께 열리는 도구 두 가지</h2>
   <p class="sub">구독 계정과 함께, 센터에서 매일 쓰는 도구 두 가지를 안내해 드립니다. 두 도구 모두 웹에서 바로 열립니다. 구독 신청 시 입력한 이메일 또는 휴대폰 번호로 로그인해 이용하세요. 설치도, 추가 결제도 없습니다.</p>
@@ -414,7 +485,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
       <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" required>
     </div>
 
-    <div class="f">
+    <div class="f" data-only="pro">
       <label for="role">구분<i>*</i></label>
       <select id="role" name="role" required>
         <option value="">선택해 주세요</option>
@@ -439,7 +510,8 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
 
     <p class="err" id="err"></p>
     <button class="cta" type="submit" id="go" data-label="무료 구독 신청하기">무료 구독 신청하기</button>
-    <p class="formnote">도구 2종은 신청 즉시 입력한 이메일·휴대폰 번호로 바로 열리고, 신문 계정은 1~2일 내 메일로 발송됩니다 · <!-- TODO(대표 확인): 개인 번호를 공식 이메일로 교체 여부 -->문의 010-7559-3111</p>
+    <p class="formnote" data-only="pro">도구 2종은 신청 즉시 입력한 이메일·휴대폰 번호로 바로 열리고, 신문 계정은 1~2일 내 메일로 발송됩니다 · <!-- TODO(대표 확인): 개인 번호를 공식 이메일로 교체 여부 -->문의 010-7559-3111</p>
+    <p class="formnote" data-only="gen">신청 후 영업일 기준 1~2일 내 계정이 이메일로 발송됩니다 · <!-- TODO(대표 확인): 개인 번호를 공식 이메일로 교체 여부 -->문의 010-7559-3111</p>
   </form>
 
   <div class="done" id="done">
@@ -448,11 +520,13 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
     <ul class="steps">
       <li><i>1</i><span>영업일 기준 1~2일 안에 계정을 만듭니다.</span></li>
       <li><i>2</i><span>아이디와 첫 비밀번호를 이메일로 보내 드립니다.</span></li>
-      <li><i>3</i><span>로그인 후 비밀번호를 바꾸시면 커뮤니티·자료실과 실무 도구 두 가지를 쓰실 수 있습니다.</span></li>
-      <li><i>4</i><span>다음 월요일부터 지원사업 요약 메일이 발송됩니다.</span></li>
+      <li data-only="pro"><i>3</i><span>로그인 후 비밀번호를 바꾸시면 커뮤니티·자료실과 실무 도구 두 가지를 쓰실 수 있습니다.</span></li>
+      <li data-only="gen"><i>3</i><span>로그인 후 비밀번호를 바꾸시면 커뮤니티를 쓰실 수 있습니다.</span></li>
+      <li data-only="pro"><i>4</i><span>다음 월요일부터 지원사업 요약 메일이 발송됩니다.</span></li>
+      <li data-only="gen"><i>4</i><span>다음 금요일부터 운동·건강 가이드 메일이 발송됩니다.</span></li>
     </ul>
-    <p class="donenow">계정을 기다리지 않으셔도 됩니다. <b>신청하신 이메일·휴대폰 번호로 지금 바로</b> 두 도구를 여실 수 있습니다.</p>
-    <div class="donego">
+    <p class="donenow" data-only="pro">계정을 기다리지 않으셔도 됩니다. <b>신청하신 이메일·휴대폰 번호로 지금 바로</b> 두 도구를 여실 수 있습니다.</p>
+    <div class="donego" data-only="pro">
       <a href="/posture">체형 분석 바로 열기 →</a>
       <a href="/contract">전자 계약서 바로 열기 →</a>
     </div>
@@ -481,15 +555,17 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
       <p>네, 구독료는 없습니다. 광고로 운영되는 신문이라 읽는 분께 비용을 청구하지 않습니다. 신청하실 때 결제 수단을 받지 않는 이유이기도 합니다.</p></details>
     <details><summary>계정은 언제 만들어지나요?</summary>
       <p>영업일 기준 1~2일 안에 만들어 적어 주신 이메일로 아이디와 첫 비밀번호를 보내 드립니다. 로그인 후 비밀번호를 바꿔서 쓰시면 됩니다.</p></details>
-    <details><summary>메일은 얼마나 자주 오나요?</summary>
+    <details data-only="pro"><summary>메일은 얼마나 자주 오나요?</summary>
       <p>매주 월요일에 지원사업 요약 메일이, 그 주의 업계 뉴스·정책 브리핑 뉴스레터가 함께 갑니다. 그 외에 불필요한 메일은 보내지 않으며, 수신 거부는 메일 하단에서 언제든 가능합니다.</p></details>
-    <details><summary>지원사업 메일에는 어떤 내용이 담기나요?</summary>
+    <details data-only="gen"><summary>메일은 얼마나 자주 오나요?</summary>
+      <p>매주 금요일에 그 주의 운동·건강 가이드 메일이 갑니다. 그 외에 불필요한 메일은 보내지 않으며, 수신 거부는 메일 하단에서 언제든 가능합니다.</p></details>
+    <details data-only="pro"><summary>지원사업 메일에는 어떤 내용이 담기나요?</summary>
       <p>체육시설·소상공인 대상 지원사업 중 그 주에 신청할 수 있는 것만 추려, 지원 내용과 대상, 신청 기간과 접수처를 한 장으로 정리해 보내 드립니다.</p></details>
     <details><summary>광고 전화나 문자가 오나요?</summary>
       <p>구독 안내 외의 영업 전화는 드리지 않습니다. 광고·행사 소식은 선택 항목에 동의하신 분께만 보내 드리고, 동의는 언제든 철회하실 수 있습니다.</p></details>
-    <details><summary>센터 직원이나 창업 준비 중인 사람도 신청할 수 있나요?</summary>
+    <details data-only="pro"><summary>센터 직원이나 창업 준비 중인 사람도 신청할 수 있나요?</summary>
       <p>가능합니다. 대표·관장이 아니어도, 아직 센터를 열기 전이어도 신청하실 수 있습니다. 구분 항목에서 해당하는 것을 골라 주세요.</p></details>
-    <details><summary>구독하면 어떤 도구를 쓸 수 있나요?</summary>
+    <details data-only="pro"><summary>구독하면 어떤 도구를 쓸 수 있나요?</summary>
       <p>회원 사진에 선을 그어 자세를 분석하는 <b>체형 분석 라인 드로잉</b>과, 계약 내역·약관·서명을 담아 인쇄·공유하는 <b>전자 회원 계약서</b> 두 가지입니다. 둘 다 웹에서 바로 열리고 설치나 추가 결제가 없습니다.</p></details>
     <details><summary>이미 계정이 있는데 또 신청해도 되나요?</summary>
       <p>이미 계정이 있으시면 그대로 쓰시면 됩니다. 로그인이 안 되시면 신청해 주시거나 010-7559-3111로 연락 주시면 확인해 드립니다.</p></details>
@@ -678,6 +754,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
   var ok   = document.getElementById("done");
   var fail = document.getElementById("fail");
 
+  function track() { return document.body.getAttribute("data-track") === "gen" ? "gen" : "pro"; }
   function v(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
   function mark(id, bad) { var el = document.getElementById(id); if (el) el.classList.toggle("bad", !!bad); }
 
@@ -707,7 +784,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
     if (!v("name"))                  { bad.push("이름");     mark("name", 1); }  else mark("name", 0);
     if (!PHONE_RE.test(v("phone")))  { bad.push("휴대폰 번호"); mark("phone", 1); } else mark("phone", 0);
     if (!MAIL_RE.test(v("email")))   { bad.push("이메일");   mark("email", 1); } else mark("email", 0);
-    if (!v("role"))                  { bad.push("구분");     mark("role", 1); }  else mark("role", 0);
+    if (track() === "pro" && !v("role")) { bad.push("구분"); mark("role", 1); } else mark("role", 0);
     if (!agree)                      { bad.push("개인정보 수집·이용 동의"); }
 
     if (bad.length) {
@@ -721,7 +798,7 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
     var data = {
       kind: "subscribe",            // Apps Script가 '평생구독 신청' 탭으로 보냅니다
       name: v("name"), phone: v("phone"), email: v("email"),
-      role: v("role"), center: "", area: "",   // 시트 열은 그대로 두고 빈 값으로 보냅니다
+      role: track() === "gen" ? "일반" : v("role"), center: "", area: "",   // 시트 열은 그대로 두고 빈 값으로 보냅니다
       agree: "동의",
       marketing: document.getElementById("marketing").checked ? "동의" : "미동의",
       website: v("website"),
@@ -771,6 +848,36 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
       );
     } catch (x) { done("길게 눌러 복사해 주세요"); }
   });
+})();
+</script>
+
+<script>
+/* 구독 대상 2트랙. 최상위 탭(data-tab)과 별개로 data-track 속성만 바꿉니다.
+   기본은 종사자(pro). 주소에 ?track=general 이 있으면 일반(gen)으로 시작하며, 새로고침해도 주소 그대로 따릅니다. */
+(function () {
+  "use strict";
+  var btns = Array.prototype.slice.call(document.querySelectorAll(".track-tabs button[data-track]"));
+  if (!btns.length) return;
+  function set(t, focus) {
+    document.body.setAttribute("data-track", t);
+    btns.forEach(function (b) {
+      var on = b.dataset.track === t;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+  }
+  btns.forEach(function (b, i) {
+    b.addEventListener("click", function () { set(b.dataset.track); });
+    b.addEventListener("keydown", function (e) {
+      var d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      set(btns[(i + d + btns.length) % btns.length].dataset.track, true);
+    });
+  });
+  var q = new URLSearchParams(location.search).get("track");
+  set(q === "general" || q === "gen" ? "gen" : "pro");
 })();
 </script>
 
