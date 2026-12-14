@@ -5006,11 +5006,11 @@ ${dataContext}
 
   getPushNotifPrefs: gymPlusProtected.query(async ({ ctx }) => {
     const res = await pool.query(
-      `SELECT COALESCE("notifBefore", '1d,3h,1h') AS "notifBefore"
+      `SELECT COALESCE("notifBefore", '3h') AS "notifBefore"
        FROM push_subscriptions WHERE "gymPlusMemberId" = $1 LIMIT 1`,
       [ctx.gymPlusMemberId]
     );
-    const raw = res.rows[0]?.notifBefore ?? "1d,3h,1h";
+    const raw = res.rows[0]?.notifBefore ?? "3h";
     return { notifBefore: raw.split(",").map((s: string) => s.trim()).filter(Boolean) as string[] };
   }),
 
@@ -5018,7 +5018,8 @@ ${dataContext}
     .input(z.object({ notifBefore: z.array(z.enum(["1d", "3h", "1h"])) }))
     .mutation(async ({ ctx, input }) => {
       await pool.query(
-        `UPDATE push_subscriptions SET "notifBefore" = $1 WHERE "gymPlusMemberId" = $2`,
+        `UPDATE push_subscriptions SET "notifBefore" = $1, "prefsSetAt" = now()::text
+         WHERE "gymPlusMemberId" = $2`,
         [input.notifBefore.join(","), ctx.gymPlusMemberId]
       );
       return { success: true };

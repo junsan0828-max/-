@@ -321,7 +321,7 @@ function PushNotificationToggle() {
   };
 
   const handleToggleTiming = (key: "1d" | "3h" | "1h") => {
-    const current = notifPrefs?.notifBefore ?? ["1d", "3h", "1h"];
+    const current = notifPrefs?.notifBefore ?? ["3h"];
     const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
     setPrefsMut.mutate({ notifBefore: next as ("1d" | "3h" | "1h")[] });
   };
@@ -365,7 +365,7 @@ function PushNotificationToggle() {
           <p className="text-xs font-medium text-[#1a2b4b] mb-2">PT 수업 알림 시간</p>
           <div className="flex gap-2">
             {PT_NOTIF_OPTIONS.map(({ key, label }) => {
-              const active = (notifPrefs?.notifBefore ?? ["1d", "3h", "1h"]).includes(key);
+              const active = (notifPrefs?.notifBefore ?? ["3h"]).includes(key);
               return (
                 <button
                   key={key}

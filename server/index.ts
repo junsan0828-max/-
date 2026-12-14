@@ -865,7 +865,13 @@ async function initDatabase() {
       auth TEXT NOT NULL,
       "createdAt" TEXT NOT NULL DEFAULT now()::text
     )`,
-    `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS "notifBefore" TEXT NOT NULL DEFAULT '1d,3h,1h'`,
+    `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS "notifBefore" TEXT NOT NULL DEFAULT '3h'`,
+    // 회원이 직접 알림 시간을 고른 시각. NULL이면 아직 기본값을 쓰는 중이라는 뜻이라,
+    // 아래 기본값 변경 마이그레이션이 회원의 선택을 덮어쓰지 않는다.
+    `ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS "prefsSetAt" TEXT`,
+    `ALTER TABLE push_subscriptions ALTER COLUMN "notifBefore" SET DEFAULT '3h'`,
+    `UPDATE push_subscriptions SET "notifBefore" = '3h'
+       WHERE "prefsSetAt" IS NULL AND "notifBefore" = '1d,3h,1h'`,
   ];
   for (const stmt of alterStatements) {
     try {
@@ -1013,7 +1019,7 @@ async function start() {
       const res = await pool.query(`
         SELECT DISTINCT
           ps.endpoint, ps.p256dh, ps.auth,
-          COALESCE(ps."notifBefore", '1d,3h,1h') AS "notifBefore",
+          COALESCE(ps."notifBefore", '3h') AS "notifBefore",
           s."scheduledDate", s."scheduledTime",
           t."trainerName",
           gm.name AS member_name
