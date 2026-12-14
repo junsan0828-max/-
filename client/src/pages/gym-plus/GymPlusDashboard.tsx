@@ -121,11 +121,11 @@ function AttendanceButton({ logs, membershipStart }: { logs: { logDate: string; 
     <>
       <button
         onClick={() => setOpen(true)}
-        className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border border-[#0B1D3A]/15 bg-white shadow-sm active:bg-gray-50 transition-colors"
+        className="w-full flex items-center justify-between px-5 py-3.5 rounded-b-2xl active:bg-black/[0.04] transition-colors"
         style={{ touchAction: "manipulation" }}
       >
         <div className="flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-xl bg-[#EEF1F6] flex items-center justify-center">
+          <span className="w-8 h-8 rounded-xl bg-white/70 flex items-center justify-center">
             <svg viewBox="0 0 24 24" fill="none" stroke="#0B1D3A" strokeWidth={2} className="w-4 h-4">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
             </svg>
@@ -279,52 +279,54 @@ export default function GymPlusDashboard() {
         )}
       </div>
 
-      {/* 2. 출석 확인 버튼 */}
-      <AttendanceButton logs={logs ?? []} membershipStart={member?.membershipStart} />
-
-      {/* 2-1. PT 예약 일정 */}
+      {/* 2. PT 예약 일정 */}
       <PtScheduleCard />
 
-      {/* 3. 회원권 D-day — 재등록 유도 구간이면 재등록 신청(결제) 창으로 바로 연결 */}
-      {daysLeft !== null && (
-        <button
-          onClick={() => navigate(bonus ? "/gym-plus/profile?renew=1" : "/gym-plus/profile")}
-          className={`w-full rounded-2xl border p-5 text-left transition-all hover:shadow-md ${membershipColor}`}
-        >
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <p className="text-[11px] text-gray-400 font-medium tracking-widest uppercase mb-2">Membership</p>
-              {daysLeft > 0 ? (
-                <p className={`font-black leading-none ${dayTextColor}`} style={{ fontSize: "2.75rem" }}>
-                  D-{daysLeft}
-                </p>
-              ) : daysLeft === 0 ? (
-                <p className={`font-black leading-none ${dayTextColor}`} style={{ fontSize: "2.75rem" }}>
-                  D-day
-                </p>
+      {/* 3. 회원권 D-day + 출석 확인 — 재등록 유도 구간이면 재등록 신청(결제) 창으로 바로 연결 */}
+      <div className={`w-full rounded-2xl border overflow-hidden transition-all ${membershipColor}`}>
+        {daysLeft !== null && (
+          <button
+            onClick={() => navigate(bonus ? "/gym-plus/profile?renew=1" : "/gym-plus/profile")}
+            className="w-full p-5 text-left"
+          >
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <p className="text-[11px] text-gray-400 font-medium tracking-widest uppercase mb-2">Membership</p>
+                {daysLeft > 0 ? (
+                  <p className={`font-black leading-none ${dayTextColor}`} style={{ fontSize: "2.75rem" }}>
+                    D-{daysLeft}
+                  </p>
+                ) : daysLeft === 0 ? (
+                  <p className={`font-black leading-none ${dayTextColor}`} style={{ fontSize: "2.75rem" }}>
+                    D-day
+                  </p>
+                ) : (
+                  <p className="text-[22px] font-bold text-red-500 leading-snug tracking-tight">
+                    만료됨
+                  </p>
+                )}
+                {member?.membershipEnd && (
+                  <p className="text-[11px] text-gray-400 mt-2">
+                    {member.membershipEnd} 만료
+                  </p>
+                )}
+              </div>
+              {bonus ? (
+                <div className="text-right pb-0.5">
+                  <p className={`text-[11px] font-bold leading-snug ${bonus.color}`}>{bonus.label}</p>
+                  <p className="text-[10px] text-gray-400 mt-1">{bonus.desc}</p>
+                  <p className="text-[11px] text-[#0B1D3A] font-semibold mt-2">재등록 →</p>
+                </div>
               ) : (
-                <p className="text-[22px] font-bold text-red-500 leading-snug tracking-tight">
-                  만료됨
-                </p>
-              )}
-              {member?.membershipEnd && (
-                <p className="text-[11px] text-gray-400 mt-2">
-                  {member.membershipEnd} 만료
-                </p>
+                <p className="text-[11px] text-gray-400 pb-0.5">내 정보 보기 →</p>
               )}
             </div>
-            {bonus ? (
-              <div className="text-right pb-0.5">
-                <p className={`text-[11px] font-bold leading-snug ${bonus.color}`}>{bonus.label}</p>
-                <p className="text-[10px] text-gray-400 mt-1">{bonus.desc}</p>
-                <p className="text-[11px] text-[#0B1D3A] font-semibold mt-2">재등록 →</p>
-              </div>
-            ) : (
-              <p className="text-[11px] text-gray-400 pb-0.5">내 정보 보기 →</p>
-            )}
-          </div>
-        </button>
-      )}
+          </button>
+        )}
+
+        {daysLeft !== null && <div className="border-t border-[#0B1D3A]/10" />}
+        <AttendanceButton logs={logs ?? []} membershipStart={member?.membershipStart} />
+      </div>
 
       {/* 3. 공지 & 이벤트 (최대 6개) */}
       {displayItems.length > 0 && (
@@ -347,15 +349,9 @@ export default function GymPlusDashboard() {
                 }`}
               >
                 <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 tracking-wide ${
-                  e._isNotice
-                    ? "bg-[#0B1D3A] text-white"
-                    : e.eventType === "promotion"
-                    ? "bg-orange-400 text-white"
-                    : e.eventType === "points"
-                    ? "bg-purple-500 text-white"
-                    : "bg-gray-200 text-gray-600"
+                  e._isNotice ? "bg-[#0B1D3A] text-white" : "bg-gray-200 text-gray-600"
                 }`}>
-                  {e._isNotice ? "공지" : e.eventType === "promotion" ? "프로모션" : e.eventType === "points" ? "포인트" : "이벤트"}
+                  {e._isNotice ? "공지" : "이벤트"}
                 </span>
                 <p className="text-[13px] font-medium text-[#1a2b4b] line-clamp-1 flex-1">{e.title}</p>
                 <svg viewBox="0 0 24 24" fill="none" strokeWidth={2} stroke="currentColor" className="w-3.5 h-3.5 text-gray-300 flex-shrink-0">

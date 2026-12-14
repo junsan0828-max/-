@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 
+// 포인트 적립은 공지·이벤트에서 더 이상 운영하지 않으므로 points 유형도 일반 이벤트로 표시한다.
 const eventTypeLabel: Record<string, string> = {
   notice: "공지",
   event: "이벤트",
   promotion: "프로모션",
-  points: "포인트",
+  points: "이벤트",
   schedule: "스케줄",
 };
 
@@ -14,7 +15,7 @@ const eventTypeStyle: Record<string, string> = {
   notice: "bg-[#0B1D3A]/15 text-[#0B1D3A]",
   event: "bg-green-500/20 text-green-600",
   promotion: "bg-orange-500/20 text-orange-600",
-  points: "bg-purple-500/20 text-purple-600",
+  points: "bg-green-500/20 text-green-600",
   schedule: "bg-indigo-500/20 text-indigo-600",
 };
 
@@ -22,7 +23,7 @@ const eventTypeShort: Record<string, string> = {
   notice: "공",
   event: "이",
   promotion: "프",
-  points: "포",
+  points: "이",
   schedule: "📅",
 };
 
@@ -40,7 +41,7 @@ export default function GymPlusEvents() {
 
       {/* 타입 필터 */}
       <div className="flex gap-2">
-        {[undefined, "notice", "event", "points", "promotion", "schedule"].map((type) => (
+        {[undefined, "notice", "event", "promotion", "schedule"].map((type) => (
           <button
             key={type ?? "all"}
             onClick={() => setFilter(type)}
@@ -98,7 +99,6 @@ export default function GymPlusEvents() {
                 </div>
               </div>
 
-              {/* 포인트 유형 전용 적립 버튼 */}
               {e.eventType === "points" && e.linkUrl && (
                 <div className="px-4 pb-4">
                   <a
@@ -108,7 +108,7 @@ export default function GymPlusEvents() {
                     className="flex items-center justify-between w-full px-4 py-3 rounded-xl bg-[#0B1D3A] text-white active:bg-[#162B52] transition-colors"
                     onClick={ev => ev.stopPropagation()}
                   >
-                    <span className="text-sm font-semibold">포인트 적립하기</span>
+                    <span className="text-sm font-semibold">블로그에서 보기</span>
                     <svg viewBox="0 0 24 24" fill="none" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-white/70">
                       <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
                     </svg>
