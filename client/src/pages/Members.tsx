@@ -106,7 +106,7 @@ export default function Members() {
     const matchSearch =
       m.name.includes(search) || (m.phone && m.phone.includes(search));
     const matchStatus = statusFilter === "all"
-      ? m.status !== "ended" && m.status !== "inactive"
+      ? (search ? true : m.status !== "ended" && m.status !== "inactive")
       : m.status === statusFilter;
     const matchGrade = gradeFilter === "all" || m.grade === gradeFilter;
 
