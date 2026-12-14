@@ -1036,8 +1036,10 @@ async function start() {
       const toSend: { endpoint: string; p256dh: string; auth: string; title: string; body: string }[] = [];
 
       for (const row of res.rows) {
+        // classMs는 +09:00으로 파싱한 실제 UTC 시각이므로 Date.now()와 비교해야 한다.
+        // kstNow(=now+9h)와 비교하면 540분 어긋나 알림이 엉뚱한 시각에 나간다.
         const classMs = new Date(`${row.scheduledDate}T${row.scheduledTime}:00+09:00`).getTime();
-        const diffMin = Math.round((classMs - kstNow.getTime()) / 60000);
+        const diffMin = Math.round((classMs - Date.now()) / 60000);
         const prefs: string[] = (row.notifBefore as string).split(",").map((s: string) => s.trim());
 
         let body: string | null = null;
