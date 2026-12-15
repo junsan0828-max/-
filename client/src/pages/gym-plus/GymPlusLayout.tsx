@@ -279,6 +279,104 @@ function PwaInstallBanner() {
   );
 }
 
+// PT 예약이 있는데 알림을 안 켠 회원에게만 노출한다.
+// iOS는 홈 화면에 추가해야 웹푸시가 동작하므로 그 경우 추가 안내를 먼저 보여준다.
+function PtPushPrompt() {
+  const { data: schedules } = trpc.gymPlus.myUpcomingSchedules.useQuery();
+  const [needsPush, setNeedsPush] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [showIosTip, setShowIosTip] = useState(false);
+
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = (window.navigator as any).standalone === true
+    || window.matchMedia("(display-mode: standalone)").matches;
+
+  useEffect(() => {
+    try { if (sessionStorage.getItem("pt-push-dismissed")) { setDismissed(true); return; } } catch { /* noop */ }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      // iOS 사파리는 홈 화면에 추가하기 전까지 PushManager가 없다 → 추가 안내 대상
+      setNeedsPush(isIos && !isStandalone);
+      return;
+    }
+    if (Notification.permission === "denied") return;
+    navigator.serviceWorker.ready.then((reg) =>
+      reg.pushManager.getSubscription().then((sub) => {
+        setNeedsPush(!sub || isPushOptedOut());
+      })
+    ).catch(() => { /* noop */ });
+  }, []);
+
+  const dismiss = () => {
+    setDismissed(true);
+    try { sessionStorage.setItem("pt-push-dismissed", "1"); } catch { /* noop */ }
+  };
+
+  const handleEnable = async () => {
+    if (isIos && !isStandalone) { setShowIosTip(true); return; }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { dismiss(); return; }
+      setPushOptedOut(false);
+      // 레이아웃의 구독 훅이 다시 돌도록 새로고침한다
+      window.location.reload();
+    } catch { dismiss(); }
+  };
+
+  if (dismissed || !needsPush) return null;
+  if (!schedules || schedules.length === 0) return null;
+
+  return (
+    <>
+      <div className="bg-[#0B1D3A] px-4 py-2.5 flex items-center gap-3 shrink-0">
+        <span className="text-base shrink-0">🔔</span>
+        <p className="text-xs text-white flex-1 font-medium leading-snug">
+          PT 수업 알림을 받아보세요 · 수업 3시간 전에 알려드려요
+        </p>
+        <button
+          onClick={handleEnable}
+          className="text-xs font-bold text-[#0B1D3A] bg-white px-3 py-1.5 rounded-lg shrink-0"
+        >
+          {isIos && !isStandalone ? "설정" : "켜기"}
+        </button>
+        <button onClick={dismiss} className="text-white/50 shrink-0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      {showIosTip && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center p-4" onClick={() => setShowIosTip(false)}>
+          <div className="bg-white rounded-3xl w-full max-w-sm p-6 space-y-4" onClick={e => e.stopPropagation()}>
+            <h3 className="font-bold text-base text-[#1a2b4b] text-center">알림을 받으려면</h3>
+            <p className="text-xs text-gray-500 text-center -mt-2">
+              아이폰은 홈 화면에 추가해야 알림을 받을 수 있어요
+            </p>
+            <div className="space-y-3">
+              {[
+                "하단의 공유 버튼 (□↑) 을 누르세요",
+                '"홈 화면에 추가"를 선택하세요',
+                "홈 화면의 앱으로 들어와 알림을 켜주세요",
+              ].map((text, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-full bg-[#0B1D3A] text-white text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                  <p className="text-sm text-gray-600">{text}</p>
+                </div>
+              ))}
+            </div>
+            <button
+              onClick={() => { setShowIosTip(false); dismiss(); }}
+              className="w-full h-11 rounded-xl bg-[#0B1D3A] text-white text-sm font-bold"
+            >
+              확인했어요
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function ScheduleBanner() {
   const { data: schedules } = trpc.gymPlus.myUpcomingSchedules.useQuery(undefined, {
     refetchInterval: 60000,
@@ -297,7 +395,9 @@ function ScheduleBanner() {
 
   const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const classDateTime = new Date(`${next.scheduledDate}T${next.scheduledTime}:00+09:00`);
-  const diffMs = classDateTime.getTime() - kstNow.getTime();
+  // classDateTime은 +09:00으로 파싱한 실제 시각이므로 Date.now()와 비교해야 한다.
+  // kstNow(=now+9h)와 비교하면 9시간 어긋나 배너가 엉뚱한 때 뜬다.
+  const diffMs = classDateTime.getTime() - Date.now();
   const diffMin = Math.floor(diffMs / 60000);
 
   if (diffMs < -60 * 60 * 1000) return null;
@@ -403,6 +503,9 @@ export default function GymPlusLayout({ children }: { children: ReactNode }) {
 
       {/* PWA 홈화면 추가 배너 */}
       <PwaInstallBanner />
+
+      {/* PT 회원 알림 허용 유도 배너 */}
+      <PtPushPrompt />
 
       {/* 수업 알림 배너 */}
       <ScheduleBanner />
