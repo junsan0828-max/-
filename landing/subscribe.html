@@ -146,12 +146,11 @@ h2{font-size:clamp(21px,3.6vw,27px);font-weight:900;letter-spacing:-.02em;line-h
 .toolcard .d{font-size:14px;color:var(--body);line-height:1.7;margin-top:3px}
 .toolcard em{margin-top:10px;font-style:normal;font-size:13.5px;font-weight:700;color:var(--ink)}
 .tool{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 22px;min-width:0}
-.tgrid{display:grid;grid-template-columns:1fr 220px;gap:28px;align-items:start}
-@media (max-width:720px){.tgrid{grid-template-columns:1fr;gap:22px}}
+.tgrid{display:grid;grid-template-columns:1fr;gap:24px}
 .tbody{min-width:0}
-.tshot{margin:0;justify-self:center;--shot-bg:var(--card);--shot-line:var(--line);--shot-fig:var(--muted);--shot-mark:var(--ink)}
-.tshot svg{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.tshot figcaption{margin-top:9px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.6}
+.tshot{margin:0;min-width:0}
+.tshot img{display:block;width:100%;max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tshot figcaption{margin-top:9px;font-size:12px;color:var(--muted);line-height:1.6}
 .tool .steps{list-style:none;counter-reset:st;padding:0;margin:18px 0 0;display:grid;gap:13px}
 .tool .steps li{counter-increment:st;position:relative;padding-left:32px;font-size:inherit;color:inherit}
 .tool .steps li::before{content:counter(st);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:7px;
@@ -521,25 +520,10 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
           <li>폰에서 앱처럼 설치해 쓸 수 있습니다</li>
         </ul>
       </div>
-      <figure class="tshot" aria-hidden="true">
-        <svg viewBox="0 0 220 260" width="220" height="260">
-          <rect width="220" height="260" rx="10" fill="var(--shot-bg)"/>
-          <g stroke="var(--shot-fig)" stroke-width="1.8" fill="none">
-            <circle cx="110" cy="52" r="20"/>
-            <path d="M110 72v96M74 86h72M80 168l-6 62M140 168l6 62"/>
-          </g>
-          <g stroke="var(--shot-mark)" stroke-width="2">
-            <line x1="56" y1="82" x2="164" y2="94"/>
-            <line x1="60" y1="168" x2="160" y2="168"/>
-            <line x1="110" y1="30" x2="110" y2="240" stroke-dasharray="5 5" stroke-width="1.4"/>
-          </g>
-          <g fill="var(--shot-mark)">
-            <circle cx="56" cy="82" r="3.5"/><circle cx="164" cy="94" r="3.5"/>
-            <rect x="150" y="60" width="44" height="21" rx="5"/>
-            <text x="172" y="75" font-size="12" font-weight="700" text-anchor="middle" fill="var(--shot-bg)">6.3°</text>
-          </g>
-        </svg>
-        <figcaption>어깨선 기울기를 숫자로 표시한 화면</figcaption>
+      <figure class="tshot">
+        <img src="/academy/tool-posture.jpg" width="1200" height="731" loading="lazy"
+             alt="체형 분석 라인 드로잉 실제 화면 — 어깨선에 기울기선을 긋자 오른쪽이 3.8도 내려갔다고 표시된다">
+        <figcaption>실제 화면입니다. 어깨선을 그으면 기울기가 숫자로 붙습니다.</figcaption>
       </figure>
     </div>
     <p class="go"><a href="/posture">체형 분석 바로 열기 →</a></p>
@@ -578,26 +562,10 @@ footer a{color:var(--ink);font-weight:700;text-decoration:underline;text-underli
           <li>인쇄하면 PDF로 저장됩니다</li>
         </ul>
       </div>
-      <figure class="tshot" aria-hidden="true">
-        <svg viewBox="0 0 220 260" width="220" height="260">
-          <rect width="220" height="260" rx="10" fill="var(--shot-bg)"/>
-          <g fill="var(--shot-line)">
-            <rect x="24" y="26" width="86" height="9" rx="4.5"/>
-            <rect x="24" y="56" width="172" height="7" rx="3.5"/>
-            <rect x="24" y="72" width="140" height="7" rx="3.5"/>
-            <rect x="24" y="104" width="60" height="7" rx="3.5"/>
-            <rect x="24" y="120" width="96" height="7" rx="3.5"/>
-            <rect x="24" y="136" width="74" height="7" rx="3.5"/>
-          </g>
-          <g fill="var(--shot-mark)">
-            <rect x="136" y="100" width="60" height="15" rx="4"/>
-            <text x="166" y="111" font-size="10" font-weight="700" text-anchor="middle" fill="var(--shot-bg)">결제 완료</text>
-          </g>
-          <rect x="24" y="168" width="172" height="64" rx="8" fill="none" stroke="var(--shot-line)" stroke-width="1.4" stroke-dasharray="5 4"/>
-          <path d="M48 212c14-26 22 6 34-12s18 16 32-6 20 10 34-4" fill="none" stroke="var(--shot-mark)" stroke-width="2.6" stroke-linecap="round"/>
-          <text x="110" y="248" font-size="10" text-anchor="middle" fill="var(--shot-line)">서명</text>
-        </svg>
-        <figcaption>회원이 폰에서 서명한 계약서</figcaption>
+      <figure class="tshot">
+        <img src="/academy/tool-contract.jpg" width="760" height="938" loading="lazy"
+             alt="전자 회원 계약서 실제 화면 — 회원 정보, 등록 내역, 이용약관, 서명이 한 장에 들어간 계약서">
+        <figcaption>실제 화면입니다. 서명까지 한 장에 들어갑니다.</figcaption>
       </figure>
     </div>
     <p class="go"><a href="/contract">전자 계약서 바로 열기 →</a></p>
