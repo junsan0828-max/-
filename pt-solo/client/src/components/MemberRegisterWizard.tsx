@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
-import { UserPlus, RefreshCw, ChevronDown, ChevronLeft, X, Check, Search, MessageSquare, PenLine } from "lucide-react";
+import { UserPlus, RefreshCw, ChevronLeft, X, Check, Search, MessageSquare, PenLine } from "lucide-react";
 import ContractSignFlow from "@/components/ContractSignFlow";
 
 const DRAFT_KEY = "fitstep_member_draft";
@@ -47,6 +47,17 @@ export function clearDraft() {
   try { localStorage.removeItem(DRAFT_KEY); } catch { /* 저장소 차단 환경 */ }
 }
 
+// Steps per mode (after mode selection, subSteps start at 1):
+// new:          name(2) → phone(3) → program(4) → sessions(5) → amount(6) → payMethod(7)
+// renew:        member(2) → program(3) → sessions(4) → amount(5) → payMethod(6)
+// consultation: name(2) → phone(3) → route(4) → memo(5)
+function getMaxStep(mode: Draft["mode"]): number {
+  if (mode === "new") return 6;
+  if (mode === "renew") return 5;
+  if (mode === "consultation") return 4;
+  return 0;
+}
+
 export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
   open: boolean;
   onClose: () => void;
@@ -54,7 +65,6 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
 }) {
   const [, navigate] = useLocation();
   const [d, setD] = useState<Draft>(EMPTY);
-  const [detailOpen, setDetailOpen] = useState(false);
   const [done, setDone] = useState<{ id: number; name: string } | null>(null);
   const [signToken, setSignToken] = useState<string | null>(null);
   const [renewSearch, setRenewSearch] = useState("");
@@ -71,7 +81,6 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
   useEffect(() => {
     if (!open) return;
     setDone(null);
-    setDetailOpen(false);
     setRenewTarget(null);
     setRenewSearch("");
     setD(resumeDraft ? (readDraft() ?? EMPTY) : EMPTY);
@@ -81,7 +90,16 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
     setD(prev => ({ ...prev, [k]: v }));
   }
 
-  // 이름이 있으면 중간 이탈 시 임시 저장
+  function goNext() {
+    setD(prev => ({ ...prev, step: prev.step + 1 }));
+  }
+
+  // Chip auto-advance: select a chip value then slide to next step after brief delay
+  function pickChipAndNext(updater: (prev: Draft) => Partial<Draft>) {
+    setD(prev => ({ ...prev, ...updater(prev) }));
+    setTimeout(() => setD(prev => ({ ...prev, step: prev.step + 1 })), 160);
+  }
+
   function handleClose() {
     if (!done && d.name.trim()) {
       try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* 저장소 차단 환경 */ }
@@ -92,8 +110,6 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
 
   const sessions = d.sessions ?? (parseInt(d.customSessions) || 0);
 
-  // 방금 등록한 프로그램 내용 그대로 계약서를 만들고 서명 모달을 띄운다.
-  // 회원 등록과 전자계약이 따로 놀던 것을 한 흐름으로 잇는다.
   async function startContractSigning() {
     const paid = d.paidAmount ? Number(d.paidAmount.replace(/[^0-9]/g, "")) : undefined;
     try {
@@ -187,12 +203,16 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
     ? (allMembers as any[]).filter(m => m.name.includes(renewSearch.trim()))
     : (lowSessions as any[]);
 
+  const maxStep = getMaxStep(d.mode);
+  const subStep = d.step - 1; // 0 at mode selection, 1+ after
+
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60" onClick={handleClose} />
-      <div className="relative w-full sm:w-[400px] sm:max-w-[calc(100vw-2rem)] bg-card border-t sm:border border-border sm:rounded-2xl rounded-t-3xl shadow-2xl flex flex-col"
-        style={{ maxHeight: "min(calc(88dvh / var(--vz, 1)), 640px)" }}>
-
+      <div
+        className="relative w-full sm:w-[400px] sm:max-w-[calc(100vw-2rem)] bg-card border-t sm:border border-border sm:rounded-2xl rounded-t-3xl shadow-2xl flex flex-col"
+        style={{ maxHeight: "min(calc(88dvh / var(--vz, 1)), 640px)" }}
+      >
         {/* 헤더 */}
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border shrink-0">
           {d.step > 1 && !done && (
@@ -201,25 +221,50 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
             </button>
           )}
           <span className="text-sm font-semibold flex-1">
-            {done ? (d.mode === "consultation" ? "상담 등록 완료" : "등록 완료") : d.mode === "renew" ? "재등록" : d.mode === "consultation" ? "상담 등록" : "회원 등록"}
+            {done
+              ? (d.mode === "consultation" ? "상담 등록 완료" : "등록 완료")
+              : d.mode === "renew" ? "재등록"
+              : d.mode === "consultation" ? "상담 등록"
+              : "회원 등록"}
           </span>
-          {!done && d.mode !== "consultation" && <span className="text-[11px] text-muted-foreground">{d.step} / 3</span>}
+          {!done && d.mode !== null && maxStep > 0 && (
+            <span className="text-[11px] text-muted-foreground">{subStep} / {maxStep}</span>
+          )}
           <button onClick={handleClose} className="text-muted-foreground hover:text-foreground p-0.5">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-5 min-h-0">
-          {/* ───── 완료 ───── */}
+        {/* 진행 바 */}
+        {!done && d.mode !== null && maxStep > 0 && (
+          <div className="h-0.5 bg-muted shrink-0">
+            <div
+              className="h-full bg-primary transition-all duration-300 ease-out"
+              style={{ width: `${(subStep / maxStep) * 100}%` }}
+            />
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto px-5 py-6 min-h-0">
+
+          {/* ───── 완료 화면 ───── */}
           {done ? (
             <div className="space-y-5 text-center">
               <div className="w-14 h-14 rounded-full bg-green-500/10 flex items-center justify-center mx-auto">
                 <Check className="h-7 w-7 text-green-500" />
               </div>
               <div>
-                <p className="text-sm font-semibold">{done.name} {d.mode === "consultation" ? "상담" : d.mode === "renew" ? "재등록" : "등록"} 완료</p>
-                {d.mode !== "consultation" && sessions > 0 && <p className="text-xs text-muted-foreground mt-1">{d.programName.trim() || "프로그램"} {sessions}회가 함께 등록됐어요.</p>}
-                {d.mode === "consultation" && <p className="text-xs text-muted-foreground mt-1">상담 목록에 추가됐어요.</p>}
+                <p className="text-sm font-semibold">
+                  {done.name} {d.mode === "consultation" ? "상담" : d.mode === "renew" ? "재등록" : "등록"} 완료
+                </p>
+                {d.mode !== "consultation" && sessions > 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {d.programName.trim() || "프로그램"} {sessions}회가 함께 등록됐어요.
+                  </p>
+                )}
+                {d.mode === "consultation" && (
+                  <p className="text-xs text-muted-foreground mt-1">상담 목록에 추가됐어요.</p>
+                )}
               </div>
               <div className="space-y-2 pt-2">
                 <p className="text-[11px] font-semibold text-muted-foreground">다음 할 일</p>
@@ -238,9 +283,7 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
                   )}
                   <button onClick={() => { navigate(`/members/${done.id}`); onClose(); }}
                     className={`w-full py-3 rounded-xl text-sm font-semibold hover:opacity-90 ${
-                      sessions > 0
-                        ? "border border-border text-foreground hover:bg-accent/50"
-                        : "bg-primary text-primary-foreground"
+                      sessions > 0 ? "border border-border text-foreground hover:bg-accent/50" : "bg-primary text-primary-foreground"
                     }`}>
                     {d.mode === "renew" ? "입금 처리하기" : "첫 수업 기록하기"}
                   </button>
@@ -253,10 +296,11 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
             </div>
           ) : (
             <>
-              {/* ───── 1단계: 상담 / 신규 등록 / 재등록 ───── */}
+
+              {/* ───── 1단계: 모드 선택 ───── */}
               {d.step === 1 && (
                 <div className="space-y-3">
-                  <p className="text-sm font-semibold mb-4">어떤 건가요?</p>
+                  <p className="text-base font-bold mb-4">어떤 건가요?</p>
                   <button onClick={() => setD(p => ({ ...p, mode: "consultation", step: 2 }))}
                     className="w-full flex items-center gap-3 p-4 rounded-2xl border border-border hover:border-primary hover:bg-accent/40 transition-colors text-left">
                     <div className="w-9 h-9 rounded-xl bg-violet-500/10 flex items-center justify-center shrink-0">
@@ -290,48 +334,29 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
                 </div>
               )}
 
-              {/* ───── 2단계 (신규): 이름 · 연락처 ───── */}
-              {d.step === 2 && d.mode === "new" && (
-                <div className="space-y-4">
-                  <p className="text-sm font-semibold">이름과 연락처</p>
-                  <input autoFocus value={d.name} onChange={e => set("name", e.target.value)} placeholder="이름"
-                    className="w-full px-3 py-3 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                  <input value={d.phone} onChange={e => set("phone", e.target.value)} placeholder="연락처 (선택)" inputMode="numeric"
-                    className="w-full px-3 py-3 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-
-                  <button onClick={() => setDetailOpen(v => !v)}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
-                    상세히 적기
-                    <ChevronDown className={`h-3 w-3 transition-transform ${detailOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {detailOpen && (
-                    <div className="space-y-2.5 pt-1">
-                      <div className="flex gap-2">
-                        {[{ v: "male", l: "남성" }, { v: "female", l: "여성" }].map(g => (
-                          <button key={g.v} onClick={() => set("gender", d.gender === g.v ? "" : g.v)}
-                            className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-                              d.gender === g.v ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
-                            }`}>{g.l}</button>
-                        ))}
-                      </div>
-                      <input value={d.birthDate} onChange={e => set("birthDate", e.target.value)} placeholder="생년월일 (2000-01-01)"
-                        className="w-full px-3 py-2.5 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                      <input value={d.visitRoute} onChange={e => set("visitRoute", e.target.value)} placeholder="유입 경로 (인스타, 지인 소개 등)"
-                        className="w-full px-3 py-2.5 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                    </div>
-                  )}
-
-                  <button onClick={() => set("step", 3)} disabled={!d.name.trim()}
-                    className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40 hover:opacity-90">
+              {/* ───── 이름 (new 2단계 · consultation 2단계) ───── */}
+              {d.step === 2 && (d.mode === "new" || d.mode === "consultation") && (
+                <div className="flex flex-col gap-6">
+                  <p className="text-2xl font-bold leading-snug">이름이 뭔가요?</p>
+                  <input
+                    autoFocus
+                    value={d.name}
+                    onChange={e => set("name", e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter" && d.name.trim()) goNext(); }}
+                    placeholder="홍길동"
+                    className="w-full px-4 py-4 text-xl rounded-2xl border-2 border-border bg-background focus:outline-none focus:border-primary transition-colors"
+                  />
+                  <button onClick={goNext} disabled={!d.name.trim()}
+                    className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40 hover:opacity-90 transition-opacity">
                     다음
                   </button>
                 </div>
               )}
 
-              {/* ───── 2단계 (재등록): 회원 선택 ───── */}
+              {/* ───── 회원 선택 (renew 2단계) ───── */}
               {d.step === 2 && d.mode === "renew" && (
                 <div className="space-y-3">
-                  <p className="text-sm font-semibold">누구를 재등록할까요?</p>
+                  <p className="text-2xl font-bold leading-snug mb-2">누구를 재등록할까요?</p>
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <input value={renewSearch} onChange={e => setRenewSearch(e.target.value)} placeholder="회원 이름 검색"
@@ -340,7 +365,7 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
                   {!renewSearch.trim() && (
                     <p className="text-[11px] text-muted-foreground">잔여 6회 이하 · 재등록 안내가 필요한 회원</p>
                   )}
-                  <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                  <div className="space-y-1.5 max-h-64 overflow-y-auto">
                     {renewCandidates.length === 0 && (
                       <p className="text-[11px] text-muted-foreground text-center py-6">
                         {renewSearch.trim() ? "검색 결과가 없어요." : "재등록 대상 회원이 없어요. 이름으로 검색해보세요."}
@@ -348,7 +373,10 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
                     )}
                     {renewCandidates.slice(0, 30).map((m: any) => (
                       <button key={m.id}
-                        onClick={() => { setRenewTarget({ id: m.id, name: m.name }); setD(p => ({ ...p, name: m.name, step: 3 })); }}
+                        onClick={() => {
+                          setRenewTarget({ id: m.id, name: m.name });
+                          setD(p => ({ ...p, name: m.name, step: 3 }));
+                        }}
                         className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-border hover:border-primary hover:bg-accent/40 transition-colors text-left">
                         <span className="text-sm font-medium">{m.name}</span>
                         {m.remainingSessions != null && (
@@ -360,100 +388,234 @@ export default function MemberRegisterWizard({ open, onClose, resumeDraft }: {
                 </div>
               )}
 
-              {/* ───── 2단계 (상담): 이름·연락처·메모 ───── */}
-              {d.step === 2 && d.mode === "consultation" && (
-                <div className="space-y-4">
-                  <p className="text-sm font-semibold">상담 고객 정보</p>
-                  <input autoFocus value={d.name} onChange={e => set("name", e.target.value)} placeholder="이름"
-                    className="w-full px-3 py-3 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                  <input value={d.phone} onChange={e => set("phone", e.target.value)} placeholder="연락처 (선택)" inputMode="numeric"
-                    className="w-full px-3 py-3 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                  <input value={d.visitRoute} onChange={e => set("visitRoute", e.target.value)} placeholder="유입 경로 (인스타, 지인 소개 등)"
-                    className="w-full px-3 py-3 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                  <textarea value={d.consultMemo} onChange={e => set("consultMemo", e.target.value)} placeholder="상담 메모 (목적, 특이사항 등)" rows={3}
-                    className="w-full px-3 py-3 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none" />
-                  <button onClick={submitConsultation} disabled={!d.name.trim() || busy}
-                    className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40 hover:opacity-90">
-                    {busy ? "등록 중..." : "상담 등록"}
-                  </button>
+              {/* ───── 연락처 (new 3단계 · consultation 3단계) ───── */}
+              {d.step === 3 && (d.mode === "new" || d.mode === "consultation") && (
+                <div className="flex flex-col gap-6">
+                  <div>
+                    <p className="text-2xl font-bold leading-snug">연락처가 있나요?</p>
+                    <p className="text-sm text-muted-foreground mt-1.5">없으면 건너뛰세요.</p>
+                  </div>
+                  <input
+                    autoFocus
+                    value={d.phone}
+                    onChange={e => set("phone", e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") goNext(); }}
+                    placeholder="010-0000-0000"
+                    inputMode="tel"
+                    className="w-full px-4 py-4 text-xl rounded-2xl border-2 border-border bg-background focus:outline-none focus:border-primary transition-colors"
+                  />
+                  <div className="flex flex-col gap-2">
+                    <button onClick={goNext}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity">
+                      다음
+                    </button>
+                    <button onClick={() => { set("phone", ""); goNext(); }}
+                      className="w-full py-2.5 rounded-2xl text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      건너뛰기
+                    </button>
+                  </div>
                 </div>
               )}
 
-              {/* ───── 3단계: 프로그램 ───── */}
-              {d.step === 3 && (
-                <div className="space-y-4">
-                  {/* 프로그램명 — 칩은 빠른 입력, 그 외엔 직접 적는다 */}
-                  <div className="space-y-2">
-                    <p className="text-sm font-semibold">프로그램명</p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {PRESET_PROGRAMS.map(name => (
-                        <button key={name}
-                          onClick={() => set("programName", d.programName === name ? "" : name)}
-                          className={`py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
-                            d.programName === name ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-accent/40"
-                          }`}>{name}</button>
-                      ))}
-                    </div>
-                    <input value={d.programName} onChange={e => set("programName", e.target.value)}
-                      placeholder="직접 입력 (예: 재활 PT, 듀엣 필라테스)"
-                      className="w-full px-3 py-2.5 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
+              {/* ───── 프로그램 (new 4단계 · renew 3단계) ───── */}
+              {((d.step === 4 && d.mode === "new") || (d.step === 3 && d.mode === "renew")) && (
+                <div className="flex flex-col gap-5">
+                  <div>
+                    <p className="text-2xl font-bold leading-snug">어떤 프로그램인가요?</p>
+                    <p className="text-sm text-muted-foreground mt-1.5">없으면 건너뛰세요.</p>
                   </div>
-
-                  {/* 횟수 */}
-                  <div className="space-y-2">
-                    <p className="text-sm font-semibold">횟수</p>
-                    <div className="grid grid-cols-4 gap-2">
-                      {PRESET_SESSIONS.map(n => (
-                        <button key={n}
-                          onClick={() => setD(prev => ({ ...prev, sessions: prev.sessions === n ? null : n, customSessions: "" }))}
-                          className={`py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
-                            d.sessions === n ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-accent/40"
-                          }`}>{n}회</button>
-                      ))}
-                      <input value={d.customSessions}
-                        onChange={e => setD(prev => ({ ...prev, customSessions: e.target.value.replace(/[^0-9]/g, ""), sessions: null }))}
-                        placeholder="직접" inputMode="numeric"
-                        className="py-2.5 px-2 rounded-xl text-sm text-center border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                    </div>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {PRESET_PROGRAMS.map(name => (
+                      <button key={name}
+                        onClick={() => pickChipAndNext(() => ({ programName: name }))}
+                        className={`py-3.5 rounded-2xl text-sm font-bold border-2 transition-all ${
+                          d.programName === name
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-foreground hover:border-primary/40"
+                        }`}>{name}</button>
+                    ))}
                   </div>
-
-                  <button onClick={() => setDetailOpen(v => !v)}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground">
-                    상세히 적기
-                    <ChevronDown className={`h-3 w-3 transition-transform ${detailOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  {detailOpen && (
-                    <div className="space-y-2.5 pt-1">
-                      <input value={d.paidAmount} onChange={e => set("paidAmount", e.target.value.replace(/[^0-9]/g, ""))}
-                        placeholder="결제 금액" inputMode="numeric"
-                        className="w-full px-3 py-2.5 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {["카드", "현금", "계좌이체", "지역화폐"].map(pm => (
-                          <button key={pm} onClick={() => set("paymentMethod", d.paymentMethod === pm ? "" : pm)}
-                            className={`py-2 rounded-lg text-[11px] font-semibold border transition-colors ${
-                              d.paymentMethod === pm ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
-                            }`}>{pm}</button>
-                        ))}
-                      </div>
-                      <div className="flex gap-2">
-                        <input value={d.membershipStart} onChange={e => set("membershipStart", e.target.value)} placeholder="시작일"
-                          className="flex-1 min-w-0 px-3 py-2.5 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                        <input value={d.membershipEnd} onChange={e => set("membershipEnd", e.target.value)} placeholder="만료일"
-                          className="flex-1 min-w-0 px-3 py-2.5 text-sm rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/40" />
-                      </div>
-                    </div>
-                  )}
-
-                  <button onClick={d.mode === "renew" ? submitRenew : submitNew}
-                    disabled={busy || (d.mode === "renew" && sessions <= 0)}
-                    className="w-full py-3 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40 hover:opacity-90">
-                    {busy ? "등록 중..." : d.mode === "renew" ? "재등록 완료" : sessions > 0 ? "등록 완료" : "프로그램 없이 등록"}
-                  </button>
-                  {d.mode === "new" && sessions <= 0 && (
-                    <p className="text-[11px] text-muted-foreground text-center">프로그램은 나중에 추가할 수 있어요.</p>
-                  )}
+                  <input
+                    value={d.programName}
+                    onChange={e => set("programName", e.target.value)}
+                    placeholder="직접 입력 (예: 재활 PT)"
+                    className="w-full px-4 py-3 text-sm rounded-2xl border-2 border-border bg-background focus:outline-none focus:border-primary transition-colors"
+                  />
+                  <div className="flex flex-col gap-2">
+                    <button onClick={goNext}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity">
+                      다음
+                    </button>
+                    <button onClick={() => { set("programName", ""); goNext(); }}
+                      className="w-full py-2.5 rounded-2xl text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      건너뛰기
+                    </button>
+                  </div>
                 </div>
               )}
+
+              {/* ───── 횟수 (new 5단계 · renew 4단계) ───── */}
+              {((d.step === 5 && d.mode === "new") || (d.step === 4 && d.mode === "renew")) && (
+                <div className="flex flex-col gap-5">
+                  <div>
+                    <p className="text-2xl font-bold leading-snug">몇 회 등록할까요?</p>
+                    {d.mode === "new" && (
+                      <p className="text-sm text-muted-foreground mt-1.5">없으면 건너뛰세요.</p>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {PRESET_SESSIONS.map(n => (
+                      <button key={n}
+                        onClick={() => pickChipAndNext(() => ({ sessions: n, customSessions: "" }))}
+                        className={`py-4 rounded-2xl text-base font-bold border-2 transition-all ${
+                          d.sessions === n
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-foreground hover:border-primary/40"
+                        }`}>{n}회</button>
+                    ))}
+                  </div>
+                  <input
+                    value={d.customSessions}
+                    onChange={e => setD(prev => ({ ...prev, customSessions: e.target.value.replace(/[^0-9]/g, ""), sessions: null }))}
+                    placeholder="직접 입력 (회수)"
+                    inputMode="numeric"
+                    className="w-full px-4 py-3 text-sm rounded-2xl border-2 border-border bg-background focus:outline-none focus:border-primary transition-colors"
+                  />
+                  <div className="flex flex-col gap-2">
+                    <button onClick={goNext} disabled={d.mode === "renew" && sessions <= 0}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-40 hover:opacity-90 transition-opacity">
+                      다음
+                    </button>
+                    {d.mode === "new" && (
+                      <button onClick={() => { setD(prev => ({ ...prev, sessions: null, customSessions: "" })); goNext(); }}
+                        className="w-full py-2.5 rounded-2xl text-sm text-muted-foreground hover:text-foreground transition-colors">
+                        건너뛰기
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ───── 결제 금액 (new 6단계 · renew 5단계) ───── */}
+              {((d.step === 6 && d.mode === "new") || (d.step === 5 && d.mode === "renew")) && (
+                <div className="flex flex-col gap-6">
+                  <div>
+                    <p className="text-2xl font-bold leading-snug">결제 금액은요?</p>
+                    <p className="text-sm text-muted-foreground mt-1.5">나중에 입력해도 돼요.</p>
+                  </div>
+                  <div className="relative">
+                    <input
+                      autoFocus
+                      value={d.paidAmount}
+                      onChange={e => set("paidAmount", e.target.value.replace(/[^0-9]/g, ""))}
+                      onKeyDown={e => { if (e.key === "Enter") goNext(); }}
+                      placeholder="0"
+                      inputMode="numeric"
+                      className="w-full px-4 py-4 text-xl rounded-2xl border-2 border-border bg-background focus:outline-none focus:border-primary transition-colors pr-14"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-base">원</span>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <button onClick={goNext}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity">
+                      다음
+                    </button>
+                    <button onClick={() => { set("paidAmount", ""); goNext(); }}
+                      className="w-full py-2.5 rounded-2xl text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      건너뛰기
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ───── 결제 방법 → 최종 (new 7단계 · renew 6단계) ───── */}
+              {((d.step === 7 && d.mode === "new") || (d.step === 6 && d.mode === "renew")) && (
+                <div className="flex flex-col gap-5">
+                  <div>
+                    <p className="text-2xl font-bold leading-snug">결제 방법은요?</p>
+                    <p className="text-sm text-muted-foreground mt-1.5">선택하고 등록 완료를 눌러요.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {["카드", "현금", "계좌이체", "지역화폐"].map(pm => (
+                      <button key={pm}
+                        onClick={() => set("paymentMethod", d.paymentMethod === pm ? "" : pm)}
+                        className={`py-3.5 rounded-2xl text-sm font-bold border-2 transition-all ${
+                          d.paymentMethod === pm
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-foreground hover:border-primary/40"
+                        }`}>{pm}</button>
+                    ))}
+                  </div>
+                  <div className="flex flex-col gap-2 mt-1">
+                    <button
+                      onClick={d.mode === "renew" ? submitRenew : submitNew}
+                      disabled={busy}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50 hover:opacity-90 transition-opacity">
+                      {busy ? "등록 중..." : d.mode === "renew" ? "재등록 완료" : sessions > 0 ? "등록 완료" : "프로그램 없이 등록"}
+                    </button>
+                    {d.mode === "new" && sessions <= 0 && (
+                      <p className="text-[11px] text-muted-foreground text-center">프로그램은 나중에 추가할 수 있어요.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ───── 유입 경로 (consultation 4단계) ───── */}
+              {d.step === 4 && d.mode === "consultation" && (
+                <div className="flex flex-col gap-6">
+                  <div>
+                    <p className="text-2xl font-bold leading-snug">어떻게 오셨나요?</p>
+                    <p className="text-sm text-muted-foreground mt-1.5">유입 경로를 간단히 적어요.</p>
+                  </div>
+                  <input
+                    autoFocus
+                    value={d.visitRoute}
+                    onChange={e => set("visitRoute", e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") goNext(); }}
+                    placeholder="인스타그램, 지인 소개, 현수막 등"
+                    className="w-full px-4 py-4 text-base rounded-2xl border-2 border-border bg-background focus:outline-none focus:border-primary transition-colors"
+                  />
+                  <div className="flex flex-col gap-2">
+                    <button onClick={goNext}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity">
+                      다음
+                    </button>
+                    <button onClick={() => { set("visitRoute", ""); goNext(); }}
+                      className="w-full py-2.5 rounded-2xl text-sm text-muted-foreground hover:text-foreground transition-colors">
+                      건너뛰기
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ───── 메모 → 최종 (consultation 5단계) ───── */}
+              {d.step === 5 && d.mode === "consultation" && (
+                <div className="flex flex-col gap-5">
+                  <div>
+                    <p className="text-2xl font-bold leading-snug">상담 메모가 있나요?</p>
+                    <p className="text-sm text-muted-foreground mt-1.5">목적, 특이사항 등 자유롭게 적어요.</p>
+                  </div>
+                  <textarea
+                    autoFocus
+                    value={d.consultMemo}
+                    onChange={e => set("consultMemo", e.target.value)}
+                    placeholder="예) 체중 감량 목적, 허리 통증 주의"
+                    rows={4}
+                    className="w-full px-4 py-3.5 text-sm rounded-2xl border-2 border-border bg-background focus:outline-none focus:border-primary transition-colors resize-none"
+                  />
+                  <div className="flex flex-col gap-2">
+                    <button onClick={submitConsultation} disabled={busy}
+                      className="w-full py-3.5 rounded-2xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50 hover:opacity-90 transition-opacity">
+                      {busy ? "등록 중..." : "상담 등록 완료"}
+                    </button>
+                    <button onClick={() => { set("consultMemo", ""); submitConsultation(); }} disabled={busy}
+                      className="w-full py-2.5 rounded-2xl text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40">
+                      메모 없이 등록
+                    </button>
+                  </div>
+                </div>
+              )}
+
             </>
           )}
         </div>
