@@ -979,8 +979,10 @@ async function start() {
   async function autoSyncGymPlus() {
     try {
       const r = await syncMembersToGymPlus();
-      if (r.created > 0) console.log(`📱 짐플러스 자동 동기화: ${r.created}명 계정 생성`);
-      else console.log(`📱 짐플러스 자동 동기화: 신규 계정 없음`);
+      const parts = [];
+      if (r.created > 0) parts.push(`${r.created}명 계정 생성`);
+      if (r.refreshed > 0) parts.push(`${r.refreshed}명 만료일 갱신`);
+      console.log(`📱 짐플러스 자동 동기화: ${parts.length ? parts.join(", ") : "변경 없음"}`);
     } catch (e) {
       console.error("짐플러스 자동 동기화 오류:", e);
     }

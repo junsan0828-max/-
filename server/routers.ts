@@ -6395,6 +6395,18 @@ export async function syncMembersToGymPlus(memberIds?: number[]) {
   const targets = memberIds ? all.filter((m) => memberIds.includes(m.id)) : all;
   const existing = new Set((await db.select({ username: gymPlusMembers.username }).from(gymPlusMembers)).map((g) => g.username));
 
+  // 기존 계정의 만료일 갱신.
+  // 통합관리(members)가 만료일 원본인데 이 동기화가 신규 계정만 만들다 보니,
+  // 재등록·정지 승인으로 members가 연장돼도 앱 쪽 만료일은 옛날 값에 머물렀다.
+  // 그 결과 정상 이용 중인 회원이 앱에서 '만료' 모달에 막히는 문제가 있었다.
+  const refreshed = await pool.query(
+    `UPDATE gym_plus_members gm
+        SET "membershipEnd" = m."membershipEnd", "updatedAt" = now()::text
+       FROM members m
+      WHERE m.id = gm."memberId"
+        AND COALESCE(gm."membershipEnd", '') IS DISTINCT FROM COALESCE(m."membershipEnd", '')`
+  );
+
   let created = 0, skipped = 0;
   for (const m of targets) {
     const digits = (m.phone ?? "").replace(/\D/g, "");
@@ -6407,7 +6419,7 @@ export async function syncMembersToGymPlus(memberIds?: number[]) {
     existing.add(digits);
     if (inserted.length) created++; else skipped++;
   }
-  return { created, skipped };
+  return { created, skipped, refreshed: refreshed.rowCount ?? 0 };
 }
 
 const kioskRouter = t.router({
