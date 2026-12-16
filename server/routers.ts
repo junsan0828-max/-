@@ -6049,6 +6049,252 @@ ${dataContext}
     return res.rows as { scheduledDate: string; scheduledTime: string | null; trainerName: string }[];
   }),
 
+  // ─── 회원권 정지/해지/양도 신청 ──────────────────────────────────────────────
+
+  // 회원권 신청 현황 조회 (내 신청 목록)
+  getMembershipRequests: gymPlusProtected.query(async ({ ctx }) => {
+    const res = await pool.query(
+      `SELECT id, type, status, "pauseStartDate", "pauseEndDate", "pauseDays",
+              "transfereeName", "transfereePhone", "isFamilyTransfer",
+              "cancelReason", "estimatedRefund", note, "adminNote", "createdAt"
+       FROM gym_plus_membership_requests
+       WHERE "gymPlusMemberId" = $1
+       ORDER BY "createdAt" DESC LIMIT 20`,
+      [ctx.gymPlusMemberId]
+    );
+    return res.rows;
+  }),
+
+  // 정지 신청 자격 조회
+  getMembershipPauseEligibility: gymPlusProtected.query(async ({ ctx }) => {
+    const gmRes = await pool.query(
+      `SELECT id, "memberId" FROM gym_plus_members WHERE id = $1`, [ctx.gymPlusMemberId]
+    );
+    const gm = gmRes.rows[0];
+    if (!gm) return { eligible: false as const, reason: "회원 정보를 찾을 수 없습니다." };
+    const mRes = await pool.query(
+      `SELECT "membershipStart", "membershipEnd" FROM members WHERE id = $1`,
+      [gm.memberId]
+    );
+    const m = mRes.rows[0];
+    if (!m || !m.membershipEnd) return { eligible: false as const, reason: "회원권 정보가 없습니다." };
+
+    const today = new Date().toISOString().slice(0, 10);
+    const endDate = new Date(m.membershipEnd);
+    const todayDate = new Date(today);
+    const daysLeft = Math.ceil((endDate.getTime() - todayDate.getTime()) / 86400000);
+
+    if (daysLeft <= 30) return { eligible: false as const, reason: "회원권 만료 30일 이내는 신청할 수 없습니다." };
+
+    const startDate = m.membershipStart ? new Date(m.membershipStart) : null;
+    let periodMonths = 0;
+    if (startDate) {
+      const diffMs = endDate.getTime() - startDate.getTime();
+      periodMonths = Math.round(diffMs / (30 * 86400000));
+    }
+
+    if (periodMonths < 6) return { eligible: false as const, reason: "3개월 회원권은 정지 신청이 불가합니다." };
+
+    const maxPauseDays = periodMonths >= 12 ? 365 : 180;
+
+    const pauseRes = await pool.query(
+      `SELECT COUNT(*) as cnt, COALESCE(SUM("pauseDays"), 0) as total_days
+       FROM gym_plus_membership_requests
+       WHERE "gymPlusMemberId" = $1 AND type = 'pause' AND status = 'approved'`,
+      [ctx.gymPlusMemberId]
+    );
+    const usedCount = parseInt(pauseRes.rows[0]?.cnt ?? "0");
+    const usedDays = parseInt(pauseRes.rows[0]?.total_days ?? "0");
+
+    const pendingRes = await pool.query(
+      `SELECT COUNT(*) as cnt FROM gym_plus_membership_requests
+       WHERE "gymPlusMemberId" = $1 AND type = 'pause' AND status = 'pending'`,
+      [ctx.gymPlusMemberId]
+    );
+    const pendingCount = parseInt(pendingRes.rows[0]?.cnt ?? "0");
+
+    if (usedCount + pendingCount >= 2) return { eligible: false as const, reason: "정지 신청은 최대 2회까지 가능합니다." };
+
+    const remainingDays = maxPauseDays - usedDays;
+    if (remainingDays <= 0) return { eligible: false as const, reason: "정지 가능 일수를 모두 사용했습니다." };
+
+    const tomorrow = new Date(todayDate);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const maxEndDateByDays = new Date(tomorrow);
+    maxEndDateByDays.setDate(maxEndDateByDays.getDate() + remainingDays - 1);
+    // membershipEnd - 30일을 초과하지 않도록 캡
+    const membershipEndCap = new Date(endDate);
+    membershipEndCap.setDate(membershipEndCap.getDate() - 30);
+    const maxEndDate = maxEndDateByDays < membershipEndCap ? maxEndDateByDays : membershipEndCap;
+
+    return {
+      eligible: true as const,
+      membershipEnd: m.membershipEnd,
+      maxPauseDays,
+      usedDays,
+      remainingDays,
+      usedCount,
+      maxCount: 2,
+      minStartDate: tomorrow.toISOString().slice(0, 10),
+      maxEndDate: maxEndDate.toISOString().slice(0, 10),
+    };
+  }),
+
+  // 회원권 신청 제출 (정지/해지/양도)
+  submitMembershipRequest: gymPlusProtected
+    .input(z.object({
+      type: z.enum(["pause", "cancel", "transfer"]),
+      pauseStartDate: z.string().optional(),
+      pauseEndDate: z.string().optional(),
+      transfereeName: z.string().optional(),
+      transfereePhone: z.string().optional(),
+      isFamilyTransfer: z.number().optional(),
+      cancelReason: z.string().optional(),
+      note: z.string().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const gmRes = await pool.query(
+        `SELECT id, "memberId" FROM gym_plus_members WHERE id = $1`, [ctx.gymPlusMemberId]
+      );
+      const gm = gmRes.rows[0];
+      if (!gm) throw new TRPCError({ code: "NOT_FOUND", message: "회원 정보를 찾을 수 없습니다." });
+
+      // 중복 신청 방지 (같은 타입 pending 건 존재 시 차단)
+      const dupRes = await pool.query(
+        `SELECT id FROM gym_plus_membership_requests WHERE "gymPlusMemberId" = $1 AND type = $2 AND status = 'pending'`,
+        [gm.id, input.type]
+      );
+      if (dupRes.rows.length > 0) throw new TRPCError({ code: "BAD_REQUEST", message: "이미 동일한 신청이 처리 대기 중입니다." });
+
+      const mRes = await pool.query(`SELECT "membershipStart", "membershipEnd" FROM members WHERE id = $1`, [gm.memberId]);
+      const membershipEnd = mRes.rows[0]?.membershipEnd;
+      if (membershipEnd) {
+        const today = new Date().toISOString().slice(0, 10);
+        const endDate = new Date(membershipEnd);
+        const todayDate = new Date(today);
+        const daysLeft = Math.ceil((endDate.getTime() - todayDate.getTime()) / 86400000);
+        if (daysLeft <= 30) throw new TRPCError({ code: "BAD_REQUEST", message: "회원권 만료 30일 이내는 신청할 수 없습니다." });
+      }
+
+      let pauseDays: number | null = null;
+      let estimatedRefund: number | null = null;
+
+      if (input.type === "pause" && input.pauseStartDate && input.pauseEndDate) {
+        const start = new Date(input.pauseStartDate);
+        const end = new Date(input.pauseEndDate);
+        pauseDays = Math.ceil((end.getTime() - start.getTime()) / 86400000) + 1;
+      }
+
+      if (input.type === "cancel" && membershipEnd) {
+        const md = mRes.rows[0];
+        const payRes = await pool.query(
+          `SELECT amount, "pauseDays", "serviceHealthDuration", memo,
+                  (SELECT count(*) FROM revenue_entries
+                    WHERE "memberId" = $1 AND type = '헬스') AS entries
+             FROM revenue_entries
+            WHERE "memberId" = $1 AND type = '헬스'
+            ORDER BY "paymentDate" DESC LIMIT 1`,
+          [gm.memberId]
+        );
+        const pay = payRes.rows[0];
+        const contractAmount = pay?.amount ?? 0;
+
+        // 환불액은 근거 데이터가 명확할 때만 산정한다.
+        // 아래 경우들은 기록만으로 정확한 금액을 낼 수 없어, 틀린 금액을 안내하느니
+        // null로 두고 데스크에서 계약서를 보고 계산하도록 한다.
+        //  - 이관 회원(subType '이전'): 계약금액이 0으로 들어 있음
+        //  - 결제가 여러 건 누적: 만료일은 합산인데 금액은 마지막 건만 알 수 있음
+        //  - 정지 이력: 정지 일수가 구조화돼 있지 않아 사용기간을 분리할 수 없음
+        //  - 서비스(보너스) 기간: 계약 기간에 포함되지 않아 비율이 왜곡됨
+        const ambiguous =
+          !pay ||
+          contractAmount <= 0 ||
+          Number(pay.entries) > 1 ||
+          (pay.pauseDays ?? 0) > 0 ||
+          /정지/.test(pay.memo ?? "") ||
+          !!pay.serviceHealthDuration;
+
+        const startYmd = parseYmd(md?.membershipStart);
+        const endYmd = parseYmd(md?.membershipEnd);
+        const todayYmd = parseYmd(new Date().toISOString().slice(0, 10));
+
+        if (!ambiguous && startYmd && endYmd && todayYmd) {
+          const totalDays = Math.round((ymdToUtc(endYmd) - ymdToUtc(startYmd)) / 86400000);
+          const remainDays = Math.max(0, Math.round((ymdToUtc(endYmd) - ymdToUtc(todayYmd)) / 86400000));
+          // 잔여일수가 계약 기간을 넘으면 기록되지 않은 연장이 있다는 뜻이므로 산정하지 않는다.
+          if (totalDays > 0 && remainDays <= totalDays) {
+            const refundBase = Math.floor(contractAmount * (remainDays / totalDays));
+            const penalty = Math.floor(contractAmount * 0.1);
+            estimatedRefund = Math.max(0, refundBase - penalty);
+          }
+        }
+      }
+
+      await pool.query(
+        `INSERT INTO gym_plus_membership_requests
+         ("gymPlusMemberId", type, status, "pauseStartDate", "pauseEndDate", "pauseDays",
+          "transfereeName", "transfereePhone", "isFamilyTransfer",
+          "cancelReason", "estimatedRefund", note, "createdAt")
+         VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,now()::text)`,
+        [
+          gm.id, input.type,
+          input.pauseStartDate ?? null, input.pauseEndDate ?? null, pauseDays,
+          input.transfereeName ?? null, input.transfereePhone ?? null, input.isFamilyTransfer ?? 0,
+          input.cancelReason ?? null, estimatedRefund,
+          input.note ?? null,
+        ]
+      );
+
+      return { ok: true };
+    }),
+
+  // 어드민용: 회원권 신청 목록 조회
+  listMembershipRequests: adminOnlyGymPlus.query(async () => {
+    const res = await pool.query(
+      `SELECT mr.*, gm.name, gm.phone
+       FROM gym_plus_membership_requests mr
+       JOIN gym_plus_members gm ON gm.id = mr."gymPlusMemberId"
+       WHERE mr.status = 'pending'
+       ORDER BY mr."createdAt" DESC LIMIT 50`
+    );
+    return res.rows;
+  }),
+
+  // 어드민용: 회원권 신청 처리
+  processMembershipRequest: adminOnlyGymPlus
+    .input(z.object({
+      id: z.number(),
+      action: z.enum(["approved", "rejected"]),
+      adminNote: z.string().optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const reqRes = await pool.query(
+        `SELECT * FROM gym_plus_membership_requests WHERE id = $1`, [input.id]
+      );
+      const req = reqRes.rows[0];
+      if (!req) throw new TRPCError({ code: "NOT_FOUND" });
+
+      await pool.query(
+        `UPDATE gym_plus_membership_requests SET status = $1, "adminNote" = $2, "processedAt" = now()::text WHERE id = $3`,
+        [input.action, input.adminNote ?? null, input.id]
+      );
+
+      if (input.action === "approved") {
+        if (req.type === "pause" && req.pauseEndDate && req.pauseDays) {
+          const gmRes = await pool.query(`SELECT "memberId" FROM gym_plus_members WHERE id = $1`, [req.gymPlusMemberId]);
+          const memberId = gmRes.rows[0]?.memberId;
+          if (memberId) {
+            await pool.query(
+              `UPDATE members SET "membershipEnd" = ("membershipEnd"::date + $1 * INTERVAL '1 day')::date::text WHERE id = $2`,
+              [req.pauseDays, memberId]
+            );
+          }
+        }
+      }
+
+      return { ok: true };
+    }),
+
 });
 
 // ─── Landing ──────────────────────────────────────────────────────────────────
@@ -6812,224 +7058,6 @@ const kioskRouter = t.router({
       }
     }),
 
-  // ─── 회원권 정지/해지/양도 신청 ──────────────────────────────────────────────
-
-  // 회원권 신청 현황 조회 (내 신청 목록)
-  getMembershipRequests: gymPlusProtected.query(async ({ ctx }) => {
-    const res = await pool.query(
-      `SELECT id, type, status, "pauseStartDate", "pauseEndDate", "pauseDays",
-              "transfereeName", "transfereePhone", "isFamilyTransfer",
-              "cancelReason", "estimatedRefund", note, "adminNote", "createdAt"
-       FROM gym_plus_membership_requests
-       WHERE "gymPlusMemberId" = $1
-       ORDER BY "createdAt" DESC LIMIT 20`,
-      [ctx.gymPlusMemberId]
-    );
-    return res.rows;
-  }),
-
-  // 정지 신청 자격 조회
-  getMembershipPauseEligibility: gymPlusProtected.query(async ({ ctx }) => {
-    const gmRes = await pool.query(
-      `SELECT id, "memberId" FROM gym_plus_members WHERE id = $1`, [ctx.gymPlusMemberId]
-    );
-    const gm = gmRes.rows[0];
-    if (!gm) return { eligible: false, reason: "회원 정보를 찾을 수 없습니다." };
-    const mRes = await pool.query(
-      `SELECT "membershipStart", "membershipEnd" FROM members WHERE id = $1`,
-      [gm.memberId]
-    );
-    const m = mRes.rows[0];
-    if (!m || !m.membershipEnd) return { eligible: false, reason: "회원권 정보가 없습니다." };
-
-    const today = new Date().toISOString().slice(0, 10);
-    const endDate = new Date(m.membershipEnd);
-    const todayDate = new Date(today);
-    const daysLeft = Math.ceil((endDate.getTime() - todayDate.getTime()) / 86400000);
-
-    if (daysLeft <= 30) return { eligible: false, reason: "회원권 만료 30일 이내는 신청할 수 없습니다." };
-
-    const startDate = m.membershipStart ? new Date(m.membershipStart) : null;
-    let periodMonths = 0;
-    if (startDate) {
-      const diffMs = endDate.getTime() - startDate.getTime();
-      periodMonths = Math.round(diffMs / (30 * 86400000));
-    }
-
-    if (periodMonths < 6) return { eligible: false, reason: "3개월 회원권은 정지 신청이 불가합니다." };
-
-    const maxPauseDays = periodMonths >= 12 ? 365 : 180;
-
-    const pauseRes = await pool.query(
-      `SELECT COUNT(*) as cnt, COALESCE(SUM("pauseDays"), 0) as total_days
-       FROM gym_plus_membership_requests
-       WHERE "gymPlusMemberId" = $1 AND type = 'pause' AND status = 'approved'`,
-      [ctx.gymPlusMemberId]
-    );
-    const usedCount = parseInt(pauseRes.rows[0]?.cnt ?? "0");
-    const usedDays = parseInt(pauseRes.rows[0]?.total_days ?? "0");
-
-    const pendingRes = await pool.query(
-      `SELECT COUNT(*) as cnt FROM gym_plus_membership_requests
-       WHERE "gymPlusMemberId" = $1 AND type = 'pause' AND status = 'pending'`,
-      [ctx.gymPlusMemberId]
-    );
-    const pendingCount = parseInt(pendingRes.rows[0]?.cnt ?? "0");
-
-    if (usedCount + pendingCount >= 2) return { eligible: false, reason: "정지 신청은 최대 2회까지 가능합니다." };
-
-    const remainingDays = maxPauseDays - usedDays;
-    if (remainingDays <= 0) return { eligible: false, reason: "정지 가능 일수를 모두 사용했습니다." };
-
-    const tomorrow = new Date(todayDate);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const maxEndDateByDays = new Date(tomorrow);
-    maxEndDateByDays.setDate(maxEndDateByDays.getDate() + remainingDays - 1);
-    // membershipEnd - 30일을 초과하지 않도록 캡
-    const membershipEndCap = new Date(endDate);
-    membershipEndCap.setDate(membershipEndCap.getDate() - 30);
-    const maxEndDate = maxEndDateByDays < membershipEndCap ? maxEndDateByDays : membershipEndCap;
-
-    return {
-      eligible: true,
-      membershipEnd: m.membershipEnd,
-      maxPauseDays,
-      usedDays,
-      remainingDays,
-      usedCount,
-      maxCount: 2,
-      minStartDate: tomorrow.toISOString().slice(0, 10),
-      maxEndDate: maxEndDate.toISOString().slice(0, 10),
-    };
-  }),
-
-  // 회원권 신청 제출 (정지/해지/양도)
-  submitMembershipRequest: gymPlusProtected
-    .input(z.object({
-      type: z.enum(["pause", "cancel", "transfer"]),
-      pauseStartDate: z.string().optional(),
-      pauseEndDate: z.string().optional(),
-      transfereeName: z.string().optional(),
-      transfereePhone: z.string().optional(),
-      isFamilyTransfer: z.number().optional(),
-      cancelReason: z.string().optional(),
-      note: z.string().optional(),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      const gmRes = await pool.query(
-        `SELECT id, "memberId" FROM gym_plus_members WHERE id = $1`, [ctx.gymPlusMemberId]
-      );
-      const gm = gmRes.rows[0];
-      if (!gm) throw new TRPCError({ code: "NOT_FOUND", message: "회원 정보를 찾을 수 없습니다." });
-
-      // 중복 신청 방지 (같은 타입 pending 건 존재 시 차단)
-      const dupRes = await pool.query(
-        `SELECT id FROM gym_plus_membership_requests WHERE "gymPlusMemberId" = $1 AND type = $2 AND status = 'pending'`,
-        [gm.id, input.type]
-      );
-      if (dupRes.rows.length > 0) throw new TRPCError({ code: "BAD_REQUEST", message: "이미 동일한 신청이 처리 대기 중입니다." });
-
-      const mRes = await pool.query(`SELECT "membershipStart", "membershipEnd" FROM members WHERE id = $1`, [gm.memberId]);
-      const membershipEnd = mRes.rows[0]?.membershipEnd;
-      if (membershipEnd) {
-        const today = new Date().toISOString().slice(0, 10);
-        const endDate = new Date(membershipEnd);
-        const todayDate = new Date(today);
-        const daysLeft = Math.ceil((endDate.getTime() - todayDate.getTime()) / 86400000);
-        if (daysLeft <= 30) throw new TRPCError({ code: "BAD_REQUEST", message: "회원권 만료 30일 이내는 신청할 수 없습니다." });
-      }
-
-      let pauseDays: number | null = null;
-      let estimatedRefund: number | null = null;
-
-      if (input.type === "pause" && input.pauseStartDate && input.pauseEndDate) {
-        const start = new Date(input.pauseStartDate);
-        const end = new Date(input.pauseEndDate);
-        pauseDays = Math.ceil((end.getTime() - start.getTime()) / 86400000) + 1;
-      }
-
-      if (input.type === "cancel" && membershipEnd) {
-        const md = mRes.rows[0];
-        if (md?.membershipStart && md?.membershipEnd) {
-          const today = new Date().toISOString().slice(0, 10);
-          const totalDays = Math.max(1, Math.ceil((new Date(md.membershipEnd).getTime() - new Date(md.membershipStart).getTime()) / 86400000));
-          const remainDays = Math.max(0, Math.ceil((new Date(md.membershipEnd).getTime() - new Date(today).getTime()) / 86400000));
-
-          const payRes = await pool.query(
-            `SELECT amount FROM revenue_entries WHERE "memberId" = $1 AND type = '헬스' ORDER BY "paymentDate" DESC LIMIT 1`,
-            [gm.memberId]
-          );
-          const contractAmount = payRes.rows[0]?.amount ?? 0;
-          const refundBase = Math.floor(contractAmount * (remainDays / totalDays));
-          const penalty = Math.floor(contractAmount * 0.1);
-          estimatedRefund = Math.max(0, refundBase - penalty);
-        }
-      }
-
-      await pool.query(
-        `INSERT INTO gym_plus_membership_requests
-         ("gymPlusMemberId", type, status, "pauseStartDate", "pauseEndDate", "pauseDays",
-          "transfereeName", "transfereePhone", "isFamilyTransfer",
-          "cancelReason", "estimatedRefund", note, "createdAt")
-         VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,now()::text)`,
-        [
-          gm.id, input.type,
-          input.pauseStartDate ?? null, input.pauseEndDate ?? null, pauseDays,
-          input.transfereeName ?? null, input.transfereePhone ?? null, input.isFamilyTransfer ?? 0,
-          input.cancelReason ?? null, estimatedRefund,
-          input.note ?? null,
-        ]
-      );
-
-      return { ok: true };
-    }),
-
-  // 어드민용: 회원권 신청 목록 조회
-  listMembershipRequests: adminOnlyGymPlus.query(async () => {
-    const res = await pool.query(
-      `SELECT mr.*, gm.name, gm.phone
-       FROM gym_plus_membership_requests mr
-       JOIN gym_plus_members gm ON gm.id = mr."gymPlusMemberId"
-       WHERE mr.status = 'pending'
-       ORDER BY mr."createdAt" DESC LIMIT 50`
-    );
-    return res.rows;
-  }),
-
-  // 어드민용: 회원권 신청 처리
-  processMembershipRequest: adminOnlyGymPlus
-    .input(z.object({
-      id: z.number(),
-      action: z.enum(["approved", "rejected"]),
-      adminNote: z.string().optional(),
-    }))
-    .mutation(async ({ input }) => {
-      const reqRes = await pool.query(
-        `SELECT * FROM gym_plus_membership_requests WHERE id = $1`, [input.id]
-      );
-      const req = reqRes.rows[0];
-      if (!req) throw new TRPCError({ code: "NOT_FOUND" });
-
-      await pool.query(
-        `UPDATE gym_plus_membership_requests SET status = $1, "adminNote" = $2, "processedAt" = now()::text WHERE id = $3`,
-        [input.action, input.adminNote ?? null, input.id]
-      );
-
-      if (input.action === "approved") {
-        if (req.type === "pause" && req.pauseEndDate && req.pauseDays) {
-          const gmRes = await pool.query(`SELECT "memberId" FROM gym_plus_members WHERE id = $1`, [req.gymPlusMemberId]);
-          const memberId = gmRes.rows[0]?.memberId;
-          if (memberId) {
-            await pool.query(
-              `UPDATE members SET "membershipEnd" = ("membershipEnd"::date + $1 * INTERVAL '1 day')::date::text WHERE id = $2`,
-              [req.pauseDays, memberId]
-            );
-          }
-        }
-      }
-
-      return { ok: true };
-    }),
 
   // ─── 상담 키오스크: 접수 ──────────────────────────────────────────────────────
   submitConsult: publicProcedure

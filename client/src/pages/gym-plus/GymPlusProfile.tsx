@@ -1715,6 +1715,7 @@ export default function GymPlusProfile() {
                   <p className="font-semibold text-red-400">해지 전 반드시 확인하세요</p>
                   <p>위약금: 계약금액의 10% 공제</p>
                   <p>환불액: 잔여 비례금액 - 위약금 (최소 0원)</p>
+                  <p>잔여 비례금액은 계약 기간 기준이며, 정지 기간은 사용 기간에서 제외됩니다.</p>
                   <p>환불 처리: 영업일 3~5일 소요</p>
                 </div>
                 {membershipRequests !== undefined && (() => {

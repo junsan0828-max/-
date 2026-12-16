@@ -1412,8 +1412,10 @@ export function GymPlusMembershipRequestsAdmin() {
           {req.type === "cancel" && (
             <div className="bg-muted/50 rounded-lg px-3 py-2 text-xs space-y-1">
               <div className="flex justify-between"><span className="text-muted-foreground">해지 사유</span><span className="font-medium">{req.cancelReason}</span></div>
-              {req.estimatedRefund !== null && (
+              {req.estimatedRefund !== null ? (
                 <div className="flex justify-between"><span className="text-muted-foreground">예상 환불액</span><span className="font-semibold text-green-600">{req.estimatedRefund?.toLocaleString()}원</span></div>
+              ) : (
+                <div className="flex justify-between gap-2"><span className="text-muted-foreground shrink-0">예상 환불액</span><span className="font-medium text-orange-500 text-right">산정 불가 · 계약금액 미등록<br />계약서 확인 후 수기 계산 필요</span></div>
               )}
             </div>
           )}
